@@ -378,8 +378,14 @@ pub fn stapeln(
         pool.install(|| entwickeln(r, o, f, &arbeit))?;
     crate::messung::zeit("Entwickeln", phase);
     let phase = Instant::now();
-    let (reg, frame, profil_verwendet) =
-        ausrichten::ausrichten(r, o, &thumbs, native, factor, &exif, &*f)?;
+    // Eigener Pool: Die Registrierung misst die Bildpaare parallel, so viele wie
+    // Threadzahl und Speicherbudget neben den Vorschauen zulassen.
+    let ausricht_pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(ausricht_workers(&thumbs, o))
+        .build()
+        .map_err(|e| fehler(&format!("Threadpool: {e}")))?;
+    let (reg, frame, profil_verwendet) = ausricht_pool
+        .install(|| ausrichten::ausrichten(r, o, &thumbs, native, factor, &exif, &*f))?;
     crate::messung::zeit("Ausrichten", phase);
     drop(thumbs);
     let identitaet_geprueft = profil_verwendet
@@ -977,6 +983,18 @@ fn datei_workers(native: [usize; 2], anzahl: usize, o: &Optionen, bytes: usize) 
         .min(4)
 }
 
+/// Gleichzeitige ECC-Paarmessungen beim Ausrichten. Eine Messung hält zwei Graubilder
+/// der Vorschau (f64) samt Pyramide (×4/3) und Stichproben: großzügig 32 Byte je
+/// Vorschaupixel. Reserviert sind die Vorschauen selbst (12 Byte/Pixel) und 128 MiB.
+fn ausricht_workers(thumbs: &[Bild], o: &Optionen) -> usize {
+    let pixel = thumbs.first().map_or(0, |b| b.breite * b.hoehe);
+    let reserve = pixel * thumbs.len() * 12 + 128 * 1024 * 1024;
+    let budget = o.speicher_mb as usize * 1024 * 1024;
+    (budget.saturating_sub(reserve) / (pixel * 32).max(1))
+        .max(1)
+        .min(o.threads.max(1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -994,6 +1012,30 @@ mod tests {
                 h.push(text.to_owned());
             }
         }
+    }
+
+    /// Die parallele Ausrichtung bleibt im Speicherbudget: knappes Budget eine
+    /// Messung, großes Budget so viele wie Threads.
+    #[test]
+    fn ausricht_workers_folgt_budget_und_threads() {
+        let vorschau = Bild {
+            breite: 2048,
+            hoehe: 1365,
+            rgb: vec![[0.0; 3]; 2048 * 1365],
+        };
+        let thumbs = vec![vorschau; 4];
+        let mut o = Optionen {
+            threads: 16,
+            speicher_mb: 300,
+            ..Optionen::default()
+        };
+        // Reserve ≈ 4·33,5 MB + 128 MiB ≈ 262 MB: Rest reicht für eine Messung (89 MB).
+        assert_eq!(ausricht_workers(&thumbs, &o), 1);
+        o.speicher_mb = 64 * 1024;
+        assert_eq!(ausricht_workers(&thumbs, &o), 16);
+        o.speicher_mb = 1024;
+        let n = ausricht_workers(&thumbs, &o);
+        assert!((2..16).contains(&n), "{n}");
     }
 
     /// Fehlt eine Aufnahme mitten in der Reihe, zählt der Tiefenindex trotzdem in der

@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## Unveröffentlicht
 
+### Geändert
+
+- Schnelleres Stapeln, gemessen an 18 CR3 mit 24 Mpx auf 8 Kernen / 16 Threads: Gewichtet 58 → 43 s, Tiefenkarte 52 → 37 s, Pyramide 76 → 56 s.
+  - Das Ausrichten nimmt die Lanczos-3-Gewichte aus einer fein abgetasteten Kerntabelle statt zwei Sinus je Stützstelle zu rechnen (Fehler der Gewichte ≤ 6,8·10⁻⁹). Die Ergebnisbilder unterscheiden sich vom vorigen Stand an weniger als 0,1 % der Pixel um höchstens eine 16-Bit-Stufe. Bei der Tiefenkarte wechseln an diesen Stellen vereinzelt Entscheidungen zwischen benachbarten Aufnahmen.
+  - Die Registrierung misst die Bildpaare parallel, so viele wie Threads und Speicherbudget zulassen. Das Ergebnis ist bitgleich zur Messung nacheinander.
+- Der Fortschritt der Stufe „Ausrichten“ erreicht jetzt 100 % (zählte bisher bis n−1 von n).
+
 ## 0.1.0 – 2026-12-05
 
 Erste öffentliche Version.

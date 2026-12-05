@@ -7,6 +7,7 @@ use crate::{
     profil::{fehler, Profil},
     Bild, StaplerFehler,
 };
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -204,6 +205,9 @@ fn optimieren(
     Ok((t, letzte))
 }
 
+/// Startwert und Ergebnis (Transformation, Korrelation) oder Fehlertext einer Paarmessung.
+type Paarmessung = (Aehnlichkeit, Result<(Aehnlichkeit, f64), String>);
+
 pub fn registrieren(
     bilder: &[Bild],
     profil: Option<&Profil>,
@@ -261,17 +265,46 @@ pub fn registrieren_mit(
         trend_verschiebung_px_je_bild: [0.0; 2],
         verworfen: Vec::new(),
     };
+    // Die Paarmessungen hängen nur von den Startwerten ab, nicht voneinander: parallel
+    // im aktuellen rayon-Pool messen (die Pipeline begrenzt ihn nach Speicherbudget,
+    // andere Aufrufer nutzen den globalen Pool), danach in fester Reihenfolge
+    // verketten. Das Ergebnis ist dasselbe wie nacheinander gemessen. Der Zähler unter
+    // der Sperre hält die Fortschrittsmeldungen aufsteigend (eine Meldung je Paar).
+    // Nach einem Abbruch laufende Messungen werden verworfen und nicht mehr gemeldet.
+    let gesamt = (bilder.len() - 1) as u64;
+    let erledigt = std::sync::Mutex::new(0_u64);
+    let messungen: Vec<Option<Paarmessung>> = (1..bilder.len())
+        .into_par_iter()
+        .map(|i| {
+            if f.abgebrochen() {
+                return None;
+            }
+            let start = priors[i].nach(priors[i - 1].invers());
+            let messung = ecc(&bilder[i - 1], &bilder[i], start).map_err(|e| e.to_string());
+            if f.abgebrochen() {
+                return None;
+            }
+            let mut n = erledigt
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *n += 1;
+            f.stufe(Stufe::Ausrichten, *n, gesamt);
+            Some((start, messung))
+        })
+        .collect();
+    if f.abgebrochen() {
+        return Err(StaplerFehler::Abgebrochen);
+    }
     let mut gemessen = Aehnlichkeit::default();
     let mut kette_gueltig = true;
-    for i in 1..bilder.len() {
-        if f.abgebrochen() {
+    for messung in messungen {
+        let Some((start, result)) = messung else {
             return Err(StaplerFehler::Abgebrochen);
-        }
-        let start = priors[i].nach(priors[i - 1].invers());
-        let result = ecc(&bilder[i - 1], &bilder[i], start);
+        };
+        let i = out.transformationen.len();
         let (t, c, grund) = match result {
             Ok((t, c)) => (t, c, None),
-            Err(e) => (start, 0.0, Some(e.to_string())),
+            Err(e) => (start, 0.0, Some(e)),
         };
         kette_gueltig &= grund.is_none();
         let global = t.nach(gemessen);
@@ -304,7 +337,6 @@ pub fn registrieren_mit(
         // Diagnosekette getrennt von den tatsächlich angewendeten Transformationen.
         out.transformationen
             .push(if ok { global } else { priors[i] });
-        f.stufe(Stufe::Ausrichten, i as u64, bilder.len() as u64);
     }
     let n = out.wanderung.len() as f64;
     if let Some(last) = out.wanderung.last() {
