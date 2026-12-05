@@ -1,0 +1,19 @@
+[package]
+name = "fokus-texte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Eine Textquelle: Formatierer (Ortszeit, Dezimalkomma, U+202F), Glossar, Alarmverzeichnis"
+
+[dependencies]
+# Ortszeit für Uhrzeiten in Meldungen; liegt bereits im Abhängigkeitsbaum (Cargo.lock).
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Sprache in den App-Einstellungen speichern; Workspace-Abhängigkeit, schon im Baum.
+serde.workspace = true
+
+[lints]
+workspace = true

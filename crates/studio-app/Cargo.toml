@@ -1,0 +1,33 @@
+[package]
+name = "studio-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+keywords = ["focus-stacking", "photography", "macro", "image-processing", "linux"]
+categories = ["multimedia::images"]
+description = "Fenster von fokusstapel-studio"
+
+[[bin]]
+name = "fokusstapel-studio"
+path = "src/main.rs"
+
+[dependencies]
+studio-kern = { path = "../studio-kern" }
+fokus-gestaltung = { path = "../fokus-gestaltung" }
+fokus-texte = { path = "../fokus-texte" }
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "wgpu", "wayland", "x11", "default_fonts"] }
+egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+fokus-gestaltung = { path = "../fokus-gestaltung", features = ["pruefhilfe"] }
+egui_kittest = { version = "=0.37.0", features = ["wgpu"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,3 @@
+# unwrap/expect sind in Tests erlaubt (CONTRIBUTING.md), außerhalb nicht.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

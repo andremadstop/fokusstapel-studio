@@ -1,0 +1,30 @@
+name: Fehler / Bug
+description: Etwas funktioniert nicht wie beschrieben. / Something does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Erwartet und tatsächlich, mit Meldungstext. / Expected and actual behaviour, with the message text.
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte / Steps to reproduce
+      description: Methode, Radius, Glättung, Bildformat, Anzahl und Größe der Aufnahmen. / Method, radius, smoothing, file format, number and size of shots.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Ausgabe von / output of `fokusstapel-studio --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Distribution, Wayland/X11, Grafiktreiber / distribution, Wayland/X11, graphics driver

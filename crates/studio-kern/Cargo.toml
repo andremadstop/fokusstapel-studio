@@ -1,0 +1,20 @@
+[package]
+name = "studio-kern"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Sitzung, Rendern, Retusche, Export und Stapelverarbeitung ohne Oberfläche"
+
+[dependencies]
+fokus-stapler = { path = "../fokus-stapler" }
+image = { version = "0.25", default-features = false, features = ["tiff", "jpeg", "png"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

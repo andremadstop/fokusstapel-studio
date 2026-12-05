@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=fokusstapel-studio
+GenericName=Focus stacking
+GenericName[de]=Fokusstapeln
+Comment=Combine a focus series into one sharp image
+Comment[de]=Fokusreihe zu einem durchgehend scharfen Bild verrechnen
+Exec=fokusstapel-studio
+Icon=fokusstapel-studio
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=focus;stacking;macro;Fokus;Stapeln;Makro;
+StartupWMClass=fokusstapel-studio

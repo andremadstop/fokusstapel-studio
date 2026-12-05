@@ -1,0 +1,41 @@
+[workspace]
+members = [
+    "crates/fokus-stapler",
+    "crates/fokus-qualitaet",
+    "crates/fokus-texte",
+    "crates/fokus-gestaltung",
+    "crates/studio-kern",
+    "crates/studio-app",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "EUPL-1.2"
+authors = ["Andre Stiebitz"]
+repository = "https://github.com/andremadstop/fokusstapel-studio"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: Gleitkommazahlen (z. B. `dauer_s` der Sitzung) kommen beim Lesen
+# bitgenau zurück; ohne liest serde_json mitunter ein ULP daneben (Test
+# `gleitkomma_uebersteht_json_bitgenau` in studio-kern). Keine neue Abhängigkeit.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+lto = "thin"
+
+[profile.dev.package."*"]
+opt-level = 2

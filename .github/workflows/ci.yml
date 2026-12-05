@@ -1,0 +1,66 @@
+# Same checks as CONTRIBUTING.md: formatting, Clippy, tests, CREDITS.md up to date.
+#
+# The GUI image tests (egui_kittest with wgpu) need Vulkan. GitHub runners have no GPU,
+# so Mesa's software driver lavapipe (package mesa-vulkan-drivers) renders instead.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_TERM_COLOR: always
+      # lavapipe as the only Vulkan driver, so wgpu does not look for real hardware.
+      VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages
+        # Mesa/Vulkan for the image tests, Wayland/X11/xkb headers for eframe,
+        # python3 for werkzeuge/credits.py.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            mesa-vulkan-drivers libvulkan1 \
+            libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            pkg-config python3
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests
+        # Few threads: creating Vulkan instances in parallel crashes now and then.
+        # Only a SIGSEGV triggers one retry; every other failure stays red.
+        run: |
+          set -o pipefail
+          export TMPDIR="$PWD/target/tmp"
+          mkdir -p "$TMPDIR"
+          if cargo test --workspace --locked -- --test-threads=2 2>&1 | tee "$TMPDIR/test.log"; then
+            exit 0
+          fi
+          if grep -q "SIGSEGV" "$TMPDIR/test.log"; then
+            echo "SIGSEGV in the first run (known Vulkan loader crash), retrying once"
+            cargo test --workspace --locked -- --test-threads=2
+          else
+            exit 1
+          fi
+
+      - name: CREDITS.md up to date
+        run: python3 werkzeuge/credits.py --pruefen

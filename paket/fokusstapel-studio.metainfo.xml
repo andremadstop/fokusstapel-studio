@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <!-- Die Komponenten-ID ist nicht in Reverse-DNS-Form; `appstreamcli validate` meldet
+       deshalb cid-desktopapp-is-not-rdns. Eine neue ID muss Desktop-Datei, Icon-Name und
+       app_id in crates/studio-app/src/main.rs mitändern. -->
+  <id>fokusstapel-studio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>EUPL-1.2</project_license>
+  <name>fokusstapel-studio</name>
+  <summary>Combine a focus series into one sharp image</summary>
+  <summary xml:lang="de">Fokusreihe zu einem durchgehend scharfen Bild verrechnen</summary>
+  <description>
+    <p>
+      Focus stacking for Linux. The application aligns a focus series (shift, rotation and
+      scale, so changes in magnification while focusing are corrected) and merges it at full
+      resolution into one sharp image. Three methods are available: weighted (blends all
+      images by local contrast), depth map (takes the sharpest image per pixel) and pyramid
+      (combines detail bands of a Laplacian pyramid).
+    </p>
+    <p xml:lang="de">
+      Fokusstapeln unter Linux. Die Anwendung richtet eine Fokusreihe aus (Verschiebung,
+      Drehung und Maßstab, also auch die Vergrößerungsänderung beim Fokussieren) und
+      verrechnet sie in voller Auflösung zu einem scharfen Bild. Drei Methoden stehen zur
+      Wahl: Gewichtet (mischt alle Bilder nach lokalem Kontrast), Tiefenkarte (nimmt je
+      Pixel das schärfste Bild) und Pyramide (setzt die Detailbänder einer Laplace-Pyramide
+      zusammen).
+    </p>
+    <p>
+      Results stay side by side for comparison, a retouch brush paints from aligned source
+      images, and a batch queue processes many series in the window or on the command line.
+      Input: RAW files, TIFF, JPEG and PNG. Output: 16-bit TIFF, 16-bit PNG or JPEG with the
+      EXIF data of the first source image. Source images are never modified, moved or deleted.
+    </p>
+    <p xml:lang="de">
+      Ergebnisse bleiben zum Vergleich nebeneinander stehen, ein Retusche-Pinsel malt aus
+      ausgerichteten Quellbildern, und eine Warteschlange rechnet viele Reihen im Fenster
+      oder auf der Kommandozeile. Eingabe: RAW-Dateien, TIFF, JPEG und PNG. Ausgabe: TIFF
+      16 Bit, PNG 16 Bit oder JPEG mit den EXIF-Daten des ersten Quellbilds. Quellbilder
+      werden nie verändert, verschoben oder gelöscht.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/andremadstop/fokusstapel-studio</url>
+  <url type="bugtracker">https://github.com/andremadstop/fokusstapel-studio/issues</url>
+  <url type="vcs-browser">https://github.com/andremadstop/fokusstapel-studio</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Focus series with two results</caption>
+      <image>https://raw.githubusercontent.com/andremadstop/fokusstapel-studio/main/docs/bilder/fenster-en.jpg</image>
+    </screenshot>
+  </screenshots>
+  <launchable type="desktop-id">fokusstapel-studio.desktop</launchable>
+  <provides>
+    <binary>fokusstapel-studio</binary>
+  </provides>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+  </categories>
+  <keywords>
+    <keyword>focus stacking</keyword>
+    <keyword>macro</keyword>
+    <keyword xml:lang="de">Fokusstapeln</keyword>
+    <keyword xml:lang="de">Makro</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">960</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" type="development" date="2026-12-05">
+      <description>
+        <p>First public version.</p>
+      </description>
+    </release>
+  </releases>
+</component>

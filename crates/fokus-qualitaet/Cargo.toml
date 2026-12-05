@@ -1,0 +1,25 @@
+[package]
+name = "fokus-qualitaet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff"] }
+serde.workspace = true
+serde_json.workspace = true
+rayon = "1.12"
+
+# Nicht `workspace = true`: clippy::pedantic meldet hier viele
+# Cast-Hinweise, das ist ein eigener Umbau. Die Sicherheitsregeln der
+# Workspace-Lints gelten hier aber ausdrücklich. Tests: siehe clippy.toml.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"

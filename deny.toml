@@ -1,0 +1,64 @@
+# Regeln für cargo-deny (https://embarkstudios.github.io/cargo-deny/).
+# Aufruf: cargo deny check
+# Grundsatz: nur permissive Lizenzen; einzige Ausnahme ist rawler (LGPL-2.1, als Bibliothek).
+
+[graph]
+# Die App baut nur für Linux; Windows-/macOS-Crates zählen nicht.
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+version = 2
+# Bekannte Sicherheitslücken und zurückgezogene Versionen sind Fehler.
+# Unbetreute Crates sind nur dann ein Fehler, wenn wir sie direkt einbinden;
+# tief im egui/wgpu-Baum können wir sie nicht selbst tauschen.
+yanked = "deny"
+unmaintained = "workspace"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive Lizenzen. Bei ODER-Ausdrücken genügt eine erlaubte Lizenz.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+exceptions = [
+    # RAW-Dekoder, unverändert als Bibliothek eingebunden.
+    { crate = "rawler", allow = ["LGPL-2.1"] },
+    # Mitgelieferte Standardschriften von egui (freie Schriftlizenzen).
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    # Eigene Crates dieses Repos.
+    { crate = "fokus-gestaltung", allow = ["EUPL-1.2"] },
+    { crate = "fokus-qualitaet", allow = ["EUPL-1.2"] },
+    { crate = "fokus-stapler", allow = ["EUPL-1.2"] },
+    { crate = "fokus-texte", allow = ["EUPL-1.2"] },
+    { crate = "studio-app", allow = ["EUPL-1.2"] },
+    { crate = "studio-kern", allow = ["EUPL-1.2"] },
+]
+
+[bans]
+# Doppelte Versionen kommen über egui/wgpu vor; Hinweis, kein Fehler.
+multiple-versions = "warn"
+# Pfadabhängigkeiten zwischen den eigenen Crates haben keine Version; alle Crates
+# tragen `publish = false`, die Pfade sind deshalb zugelassen.
+wildcards = "warn"
+allow-wildcard-paths = true
+
+[sources]
+# Nur crates.io, keine Git-Quellen und keine fremden Registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
