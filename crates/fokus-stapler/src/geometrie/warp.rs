@@ -101,6 +101,8 @@ fn rahmen_mit_massstab(
     })
 }
 
+/// Lanczos-3-Kern, Referenz für [`Achsgewichte`] (Tests).
+#[cfg(test)]
 fn lanczos(x: f64) -> f64 {
     let x = x.abs();
     if x < 1e-12 {
@@ -112,14 +114,83 @@ fn lanczos(x: f64) -> f64 {
         3.0 * p.sin() * (p / 3.0).sin() / (p * p)
     }
 }
+
+/// Lanczos-3-Gewichte einer Achse ohne Sinus je Stützstelle.
+///
+/// Die Stützstellen einer Achse liegen im festen Abstand `1/f`. Mit dem
+/// Additionstheorem folgt sin(π(u₀ − k/f)) aus sin/cos von πu₀ und den einmal je
+/// Bild berechneten sin/cos von kπ/f; ebenso für das Drittel. So kostet eine Achse
+/// zwei `sin_cos` statt zwei Sinus je Stützstelle (Profil: der Sinus war ein Viertel
+/// bis ein Drittel der gesamten Rechenzeit).
+struct Achsgewichte {
+    f: f64,
+    /// sin/cos von kπ/f und kπ/(3f) für k = 0, 1, 2, …
+    drehung: Vec<[f64; 4]>,
+}
+impl Achsgewichte {
+    /// `max_abstand`: größter mögliche Abstand zweier Stützstellen einer Achse
+    /// (Bildbreite bzw. -höhe). Er begrenzt die Tabelle auch bei riesigem `f`.
+    fn neu(f: f64, max_abstand: usize) -> Self {
+        // Abstand zur nächsten Stützstelle höchstens floor(3f) + 1, eine Reserve dazu.
+        let n = ((3.0 * f).floor().min(max_abstand as f64) as usize).saturating_add(3);
+        let d = std::f64::consts::PI / f;
+        let drehung = (0..n)
+            .map(|k| {
+                let (s1, c1) = (k as f64 * d).sin_cos();
+                let (s3, c3) = (k as f64 * d / 3.0).sin_cos();
+                [s1, c1, s3, c3]
+            })
+            .collect();
+        Self { f, drehung }
+    }
+    /// Gewichte für die Stützstellen `a..=b` um die Position `pos`, angehängt an `aus`.
+    ///
+    /// Bezugspunkt ist die Stützstelle nächst `pos`: Dort ist der Kern nahe 1 und der
+    /// Nenner klein, ihr Sinus wird direkt gerechnet. Alle anderen liegen mindestens
+    /// eine halbe Stelle entfernt, dort bleibt der Rundungsfehler der Differenz klein.
+    fn berechnen(&self, pos: f64, a: usize, b: usize, aus: &mut Vec<f64>) {
+        let pi = std::f64::consts::PI;
+        let m = (pos.round().max(a as f64) as usize).min(b);
+        let p0 = pi * (pos - m as f64) / self.f;
+        let (s1, c1) = p0.sin_cos();
+        let (s3, c3) = (p0 / 3.0).sin_cos();
+        let start = aus.len();
+        aus.extend((a..=b).map(|i| {
+            let u = (pos - i as f64) / self.f;
+            let x = u.abs();
+            if x < 1e-12 {
+                return 1.0;
+            }
+            if x >= 3.0 {
+                return 0.0;
+            }
+            // Winkel p0 − kπ/f mit k = i − m; sin(−a) = −sin(a), cos gerade.
+            let (k, vorzeichen) = if i >= m { (i - m, 1.0) } else { (m - i, -1.0) };
+            let Some(&[sk, ck, s3k, c3k]) = self.drehung.get(k) else {
+                // Außerhalb der Tabelle (nicht erreichbar): direkt rechnen.
+                let p = pi * x;
+                return 3.0 * p.sin() * (p / 3.0).sin() / (p * p);
+            };
+            let p = pi * u;
+            3.0 * (s1 * ck - vorzeichen * c1 * sk) * (s3 * c3k - vorzeichen * c3 * s3k) / (p * p)
+        }));
+        debug_assert_eq!(aus.len() - start, b - a + 1);
+    }
+}
 /// Rückwärtsabtastung mit Lanczos-3, beim Verkleinern verbreiterter Tiefpass, beim
 /// Vergrößern (Rahmenmaßstab größer als Quellmaßstab) unverbreitert.
 /// Gültigkeit wird geprüft: kein Schwarzauffüllen, kein stilles Randklemmen.
 pub fn warp(bild: &Bild, t: Aehnlichkeit, r: Rahmen) -> Result<Bild, StaplerFehler> {
     bild.pruefen()?;
-    warp_intern(bild, t, r)
+    let gewichte = gewichte_fuer(bild, t, r)?;
+    warp_intern(bild, t, r, &gewichte)
 }
-fn warp_intern(bild: &Bild, t: Aehnlichkeit, r: Rahmen) -> Result<Bild, StaplerFehler> {
+/// Prüft Transformation und Rahmen und baut die Gewichtstabelle (einmal je Bild).
+fn gewichte_fuer(bild: &Bild, t: Aehnlichkeit, r: Rahmen) -> Result<Achsgewichte, StaplerFehler> {
+    let f = abtastverhaeltnis(t, r)?;
+    Ok(Achsgewichte::neu(f, bild.breite.max(bild.hoehe)))
+}
+fn abtastverhaeltnis(t: Aehnlichkeit, r: Rahmen) -> Result<f64, StaplerFehler> {
     t.pruefen()?;
     if r.breite == 0
         || r.hoehe == 0
@@ -134,6 +205,16 @@ fn warp_intern(bild: &Bild, t: Aehnlichkeit, r: Rahmen) -> Result<Bild, StaplerF
     if !f.is_finite() {
         return Err(fehler("Abtastverhältnis zu groß"));
     }
+    Ok(f)
+}
+fn warp_intern(
+    bild: &Bild,
+    t: Aehnlichkeit,
+    r: Rahmen,
+    gewichte: &Achsgewichte,
+) -> Result<Bild, StaplerFehler> {
+    let f = abtastverhaeltnis(t, r)?;
+    debug_assert_eq!(f.to_bits(), gewichte.f.to_bits(), "Tabelle für anderes f");
     let radius = 3.0 * f;
     let mut out = Vec::with_capacity(r.breite * r.hoehe);
     let mut wx = Vec::new();
@@ -160,8 +241,8 @@ fn warp_intern(bild: &Bild, t: Aehnlichkeit, r: Rahmen) -> Result<Bild, StaplerF
             let y1 = (yy + radius).floor().min((bild.hoehe - 1) as f64) as usize;
             wx.clear();
             wy.clear();
-            wx.extend((x0..=x1).map(|i| lanczos((xx - i as f64) / f)));
-            wy.extend((y0..=y1).map(|j| lanczos((yy - j as f64) / f)));
+            gewichte.berechnen(xx, x0, x1, &mut wx);
+            gewichte.berechnen(yy, y0, y1, &mut wy);
             for j in y0..=y1 {
                 for i in x0..=x1 {
                     let w = wx[i - x0] * wy[j - y0];
@@ -246,6 +327,7 @@ pub fn warp_mit_pool(
 ) -> Result<Bild, StaplerFehler> {
     use rayon::prelude::*;
     bild.pruefen()?;
+    let gewichte = gewichte_fuer(bild, t, r)?;
     let starts: Vec<_> = (0..r.hoehe).step_by(64).collect();
     let rows: Vec<_> = pool.install(|| {
         starts
@@ -256,7 +338,7 @@ pub fn warp_mit_pool(
                     ursprung: [r.ursprung[0], r.ursprung[1] + *y as f64 / r.massstab],
                     ..r
                 };
-                warp_intern(bild, t, rr)
+                warp_intern(bild, t, rr, &gewichte)
             })
             .collect()
     });
@@ -269,4 +351,81 @@ pub fn warp_mit_pool(
         hoehe: r.hoehe,
         rgb,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{lanczos, Achsgewichte};
+
+    /// Größte relative Abweichung (bezogen auf max(|soll|, 1e-3)) über alle
+    /// Stützstellen `a..=b` um `pos`.
+    fn abweichung(g: &Achsgewichte, pos: f64, a: usize, b: usize) -> f64 {
+        let mut aus = Vec::new();
+        g.berechnen(pos, a, b, &mut aus);
+        assert_eq!(aus.len(), b - a + 1);
+        (a..=b)
+            .zip(&aus)
+            .map(|(i, w)| {
+                let soll = lanczos((pos - i as f64) / g.f);
+                (w - soll).abs() / soll.abs().max(1e-3)
+            })
+            .fold(0.0, f64::max)
+    }
+
+    /// Die Additionstheorem-Gewichte stimmen mit dem direkt gerechneten Kern überein:
+    /// beim Vergrößern (f = 1), beim verbreiterten Kern (f > 1, auch krumm und groß)
+    /// und am Bildrand, wo `warp_intern` den Stützbereich abschneidet.
+    #[test]
+    fn achsgewichte_gleich_lanczos() {
+        let mut schlimmste = 0.0_f64;
+        for f in [1.0, 1.000_001, 1.37, 2.0, 3.5, 7.9, 50.0, 200.0] {
+            let breite = 2000;
+            let g = Achsgewichte::neu(f, breite);
+            let radius = 3.0 * f;
+            let letzte = (breite - 1) as f64;
+            for schritt in 0..2000 {
+                // Mitte, linker und rechter Rand.
+                for pos in [
+                    700.0 + schritt as f64 * 0.012_345_6,
+                    schritt as f64 * 0.000_617,
+                    letzte - schritt as f64 * 0.000_617,
+                ] {
+                    let a = (pos - radius).ceil().max(0.0) as usize;
+                    let b = (pos + radius).floor().min(letzte) as usize;
+                    schlimmste = schlimmste.max(abweichung(&g, pos, a, b));
+                }
+            }
+        }
+        // f64-Rundung wächst grob mit f (u ≈ 1/f neben dem Bezugspunkt).
+        assert!(
+            schlimmste < 1e-11,
+            "größte relative Abweichung {schlimmste:e}"
+        );
+    }
+
+    /// Riesiges f (winziger Rahmenmaßstab): Die Tabelle bleibt durch die Bildgröße
+    /// begrenzt statt Gigabytes anzufordern.
+    #[test]
+    fn achsgewichte_tabelle_durch_bild_begrenzt() {
+        let g = Achsgewichte::neu(1e9, 100);
+        assert!(g.drehung.len() <= 103);
+        let g = Achsgewichte::neu(f64::MAX, 100);
+        assert!(g.drehung.len() <= 103);
+    }
+
+    /// Negativkontrolle: Die Vergleichsfunktion schlägt bei einer um eine Stützstelle
+    /// verschobenen Zuordnung an, und der erste Wert ist genau lanczos(2.3).
+    #[test]
+    fn achsgewichte_verschoben_faellt_auf() {
+        let g = Achsgewichte::neu(1.0, 100);
+        let mut aus = Vec::new();
+        g.berechnen(10.3, 8, 13, &mut aus);
+        assert!((aus[0] - lanczos(2.3)).abs() < 1e-14);
+        let verschoben = (8..=13)
+            .zip(&aus)
+            .map(|(i, w)| (w - lanczos(10.3 - (i + 1) as f64)).abs())
+            .fold(0.0, f64::max);
+        assert!(verschoben > 1e-2, "Verschiebung unbemerkt: {verschoben:e}");
+        assert!(abweichung(&g, 10.3, 8, 13) < 1e-14);
+    }
 }
