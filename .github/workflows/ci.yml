@@ -20,8 +20,18 @@ jobs:
       # lavapipe as the only Vulkan driver, so wgpu does not look for real hardware.
       VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
       WGPU_BACKEND: vulkan
+      # The runner has about 14 GB of free disk. Debug info and incremental caches for
+      # the ~50 test binaries fill it, and the linker dies with SIGBUS (bus error).
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        # Preinstalled SDKs this project does not use (Android, .NET, Haskell, CodeQL).
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
 
       - name: System packages
         # Mesa/Vulkan for the image tests, Wayland/X11/xkb headers for eframe,
