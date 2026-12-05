@@ -521,8 +521,11 @@ fn speicherplan_reicht_fuer_volle_aufloesung() {
     };
     for (masse, n) in [((6256, 4172), 40), ((6256, 4172), 100), ((8192, 5464), 20)] {
         let quellen: Vec<_> = (0..n).map(|k| pyramide(k, masse)).collect();
+        // Festes Budget statt des aus dem freien Speicher abgeleiteten: Der Test prüft
+        // den Plan, nicht den Rechner, auf dem er läuft (CI-Runner mit 16 GB hat ~4 GiB).
         let o = Optionen {
             threads: 16,
+            speicher_mb: 8 * 1024,
             ..Optionen::default()
         };
         let fehler =
