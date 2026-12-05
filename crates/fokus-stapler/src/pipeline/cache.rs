@@ -7,7 +7,46 @@ struct Eintrag {
     hoehe: usize,
     exif: Exif,
     befund: serde_json::Value,
-    sha256: String,
+    pruefsumme: String,
+}
+/// Blockgröße der Cache-Prüfsumme: 2^20 Pixel = 12 MiB. Steht als Verfahren im
+/// Cache-Schlüssel (`vorbereiten`); bei Änderung dort mitändern.
+const BLOCK_PIXEL: usize = 1 << 20;
+/// Prüfsumme einer Cachedatei: SHA-256 über die SHA-256 ihrer 12-MiB-Blöcke. Die Blöcke
+/// werden parallel gehasht; ein durchgehender SHA-256 liefe auf einem Kern
+/// (≈ 0,8 s je 24-Mpx-Datei). Gilt nur für den Cache. Quellen bleiben echter SHA-256 der
+/// Datei (`eingabe::hash`).
+fn pruefsumme_bytes(bytes: &[u8]) -> String {
+    let teile: Vec<_> = bytes
+        .par_chunks(BLOCK_PIXEL * 12)
+        .map(Sha256::digest)
+        .collect();
+    zusammenfassen(&teile)
+}
+/// Dieselbe Prüfsumme aus dem Bild im Speicher, ohne die Datei erneut zu lesen.
+fn pruefsumme_bild(b: &Bild) -> String {
+    let teile: Vec<_> = b
+        .rgb
+        .par_chunks(BLOCK_PIXEL)
+        .map_init(Vec::new, |puffer, block| {
+            // In Stücken von 64 Ki Pixeln (768 KiB): kleiner Puffer je Thread, derselbe
+            // Digest wie über den ganzen Block.
+            let mut h = Sha256::new();
+            for stueck in block.chunks(1 << 16) {
+                crate::pyramide::als_bytes(stueck, puffer);
+                h.update(&puffer[..]);
+            }
+            h.finalize()
+        })
+        .collect();
+    zusammenfassen(&teile)
+}
+fn zusammenfassen<T: AsRef<[u8]>>(teile: &[T]) -> String {
+    let mut h = Sha256::new();
+    for t in teile {
+        h.update(t);
+    }
+    format!("{:x}", h.finalize())
 }
 fn entfernen(p: &Path) -> Result<(), StaplerFehler> {
     match fs::remove_file(p) {
@@ -17,14 +56,15 @@ fn entfernen(p: &Path) -> Result<(), StaplerFehler> {
     }
 }
 /// Schlüssel Version 2: Quellen werden in der Lage ihrer EXIF-Orientierung entwickelt;
-/// ein Cache der Version 1 (ungedreht) passt nicht mehr.
+/// ein Cache der Version 1 (ungedreht) passt nicht mehr. Version 3: blockweise
+/// Prüfsumme (`pruefsumme`) statt SHA-256 der ganzen Datei.
 pub(super) fn vorbereiten(
     arbeit: &Path,
     r: &Reihe,
     o: &Optionen,
     hashes: &[String],
 ) -> Result<(), StaplerFehler> {
-    let key = serde_json::json!({"version":2,"exif_drehung":true,"quellen":r.bilder,"sha256":hashes,"linear":o.eingabe_linear,"rec709":o.eingabe_rec709,"rec709_transfer":if o.eingabe_rec709 { Some("stetig-v1") } else { None },"entwicklung":env!("CARGO_PKG_VERSION")});
+    let key = serde_json::json!({"version":3,"exif_drehung":true,"pruefsumme":"sha256-bloecke-12MiB","quellen":r.bilder,"sha256":hashes,"linear":o.eingabe_linear,"rec709":o.eingabe_rec709,"rec709_transfer":if o.eingabe_rec709 { Some("stetig-v1") } else { None },"entwicklung":env!("CARGO_PKG_VERSION")});
     if arbeit.exists() {
         if arbeit.symlink_metadata()?.file_type().is_symlink() {
             return Err(fehler("Arbeitsordner darf kein symbolischer Link sein"));
@@ -67,23 +107,26 @@ pub(super) fn quelle(
     let meta = cache.with_extension("json");
     if meta.exists() {
         let e: Eintrag = serde_json::from_slice(&fs::read(&meta)?)?;
+        let beschaedigt = || fehler("Beschädigter Entwicklungscache; neuen Zielordner wählen");
         if e.breite
             .checked_mul(e.hoehe)
             .and_then(|v| v.checked_mul(12))
             .map(|n| n as u64)
             != Some(cache.metadata()?.len())
-            || eingabe::hash(cache)? != e.sha256
         {
-            return Err(fehler(
-                "Beschädigter Entwicklungscache; neuen Zielordner wählen",
-            ));
+            return Err(beschaedigt());
         }
-        let b = Ebene {
-            pfad: cache.into(),
+        // Einmal lesen: dieselben Bytes werden geprüft und dekodiert.
+        let bytes = fs::read(cache)?;
+        if pruefsumme_bytes(&bytes) != e.pruefsumme {
+            return Err(beschaedigt());
+        }
+        let b = Bild {
             breite: e.breite,
             hoehe: e.hoehe,
-        }
-        .lesen()?;
+            rgb: crate::pyramide::dekodieren(&bytes)?,
+        };
+        drop(bytes);
         b.pruefen()?;
         return Ok((b, e.exif, e.befund));
     }
@@ -116,7 +159,7 @@ pub(super) fn quelle(
             hoehe: b.hoehe,
             exif: e.clone(),
             befund: r.clone(),
-            sha256: eingabe::hash(cache)?,
+            pruefsumme: pruefsumme_bild(&b),
         },
     )?;
     Ok((b, e, r))
@@ -179,4 +222,70 @@ pub(super) fn aufraeumen(
     }
     fs::remove_dir(a)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Die Prüfsumme aus dem Bild im Speicher entspricht der aus den geschriebenen
+    /// Dateibytes, auch mit einem angebrochenen letzten Block.
+    #[test]
+    fn pruefsumme_aus_speicher_gleich_aus_datei() {
+        let dir = std::env::temp_dir().join(format!("cache-p-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (breite, hoehe) = (1100, 1000);
+        let b = Bild {
+            breite,
+            hoehe,
+            rgb: (0..breite * hoehe)
+                .map(|i| [i as f32, (i % 977) as f32 * 0.5, -(i as f32)])
+                .collect(),
+        };
+        let p = dir.join("e.f32");
+        Ebene::schreiben(&p, &b).unwrap();
+        assert_eq!(
+            pruefsumme_bild(&b),
+            pruefsumme_bytes(&fs::read(&p).unwrap())
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Rundlauf über den Cache liefert dieselben Pixel. Ein gekipptes Byte (hier im
+    /// zweiten Block) meldet „Beschädigter Entwicklungscache“; Gegenprobe: mit dem
+    /// ursprünglichen Byte liest derselbe Aufruf wieder. Braucht ≥ 512 MiB frei im
+    /// Temp-Ordner (Plattenplatzprüfung von `quelle`).
+    #[test]
+    fn beschaedigter_cache_wird_erkannt() {
+        let dir = std::env::temp_dir().join(format!("cache-b-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (breite, hoehe) = (1100_u32, 1000_u32);
+        let tif = dir.join("q.tiff");
+        let mut t = tiff::encoder::TiffEncoder::new(fs::File::create(&tif).unwrap()).unwrap();
+        let daten: Vec<u16> = (0..breite * hoehe * 3)
+            .map(|i| (i % 60_000) as u16)
+            .collect();
+        t.write_image::<tiff::encoder::colortype::RGB16>(breite, hoehe, &daten)
+            .unwrap();
+        let cache = dir.join("original-0000.f32");
+        let o = Optionen::default();
+        let (erst, _, _) = quelle(&tif, &cache, &o, 1).unwrap();
+        let (wieder, _, _) = quelle(&tif, &cache, &o, 1).unwrap();
+        assert_eq!(erst.rgb, wieder.rgb);
+
+        let mut bytes = fs::read(&cache).unwrap();
+        let stelle = BLOCK_PIXEL * 12 + 5;
+        assert!(stelle < bytes.len());
+        bytes[stelle] ^= 1;
+        fs::write(&cache, &bytes).unwrap();
+        let text = quelle(&tif, &cache, &o, 1).err().unwrap().to_string();
+        assert!(text.contains("Beschädigter Entwicklungscache"), "{text}");
+
+        bytes[stelle] ^= 1;
+        fs::write(&cache, &bytes).unwrap();
+        assert!(quelle(&tif, &cache, &o, 1).is_ok());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

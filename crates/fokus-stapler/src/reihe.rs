@@ -156,22 +156,35 @@ pub fn dekodieren(path: &Path) -> image::ImageResult<image::DynamicImage> {
 /// # Errors
 /// Bildmaße passen nicht zu den Pixeldaten.
 pub fn drehen(bild: Bild, lage: u8) -> Result<Bild, StaplerFehler> {
-    use image::metadata::Orientation;
-    let Some(o) = Orientation::from_exif(lage).filter(|o| *o != Orientation::NoTransforms) else {
+    use rayon::prelude::*;
+    if !(2..=8).contains(&lage) {
         return Ok(bild);
-    };
-    let unstimmig = || fehler("Bildmaße passen nicht zu den Pixeldaten");
-    let (b, h) = (
-        u32::try_from(bild.breite).map_err(|_| unstimmig())?,
-        u32::try_from(bild.hoehe).map_err(|_| unstimmig())?,
-    );
-    let puffer =
-        image::Rgb32FImage::from_raw(b, h, bild.rgb.into_flattened()).ok_or_else(unstimmig)?;
-    let mut d = image::DynamicImage::ImageRgb32F(puffer);
-    d.apply_orientation(o);
-    let r = d.into_rgb32f();
-    let (breite, hoehe) = (r.width() as usize, r.height() as usize);
-    let rgb = r.into_raw().as_chunks::<3>().0.to_vec();
+    }
+    let (w, h) = (bild.breite, bild.hoehe);
+    if w.checked_mul(h) != Some(bild.rgb.len()) {
+        return Err(fehler("Bildmaße passen nicht zu den Pixeldaten"));
+    }
+    // Reine Umordnung der Pixel, zeilenweise parallel (früher `image::apply_orientation`
+    // auf einem Kern plus Kopie). Lagen 5 bis 8 tauschen Breite und Höhe.
+    let (breite, hoehe) = if lage >= 5 { (h, w) } else { (w, h) };
+    let quelle = &bild.rgb;
+    let mut rgb = vec![[0.0_f32; 3]; breite * hoehe];
+    rgb.par_chunks_mut(breite.max(1))
+        .enumerate()
+        .for_each(|(y, zeile)| {
+            for (x, p) in zeile.iter_mut().enumerate() {
+                let (qx, qy) = match lage {
+                    2 => (w - 1 - x, y),
+                    3 => (w - 1 - x, h - 1 - y),
+                    4 => (x, h - 1 - y),
+                    5 => (y, x),
+                    6 => (y, h - 1 - x),
+                    7 => (w - 1 - y, h - 1 - x),
+                    _ => (w - 1 - y, x),
+                };
+                *p = quelle[qy * w + qx];
+            }
+        });
     let gedreht = Bild { breite, hoehe, rgb };
     gedreht.pruefen()?;
     Ok(gedreht)
@@ -323,6 +336,32 @@ mod tests {
             let g = drehen(roh, lage).unwrap();
             assert_eq!([g.breite, g.hoehe], [6, 4], "Lage {lage}");
             assert_eq!(g.rgb, erwartet.rgb, "Lage {lage}");
+        }
+    }
+
+    /// Die parallele Umordnung entspricht `image::apply_orientation` für alle acht Lagen
+    /// (ungerades, nicht quadratisches Bild, alle Pixel verschieden).
+    #[test]
+    fn drehen_gleich_image_orientierung() {
+        let (w, h) = (7_usize, 5_usize);
+        let b = Bild {
+            breite: w,
+            hoehe: h,
+            rgb: (0..w * h).map(|i| [i as f32, 0.5, -(i as f32)]).collect(),
+        };
+        for lage in 1..=8_u8 {
+            let mut d = image::DynamicImage::ImageRgb32F(
+                image::Rgb32FImage::from_raw(w as u32, h as u32, b.rgb.as_flattened().to_vec())
+                    .unwrap(),
+            );
+            d.apply_orientation(image::metadata::Orientation::from_exif(lage).unwrap());
+            let r = d.into_rgb32f();
+            let g = drehen(b.clone(), lage).unwrap();
+            assert_eq!(
+                [g.breite, g.hoehe],
+                [r.width() as usize, r.height() as usize]
+            );
+            assert_eq!(g.rgb.as_flattened(), r.as_raw().as_slice(), "Lage {lage}");
         }
     }
 

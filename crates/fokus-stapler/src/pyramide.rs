@@ -88,12 +88,7 @@ impl Ebene {
         let mut f = OpenOptions::new().write(true).create_new(true).open(path)?;
         let mut buffer = Vec::with_capacity(b.breite * 12);
         for row in b.rgb.chunks(b.breite) {
-            buffer.resize(row.len() * 12, 0);
-            for (pixel, bytes) in row.iter().zip(buffer.as_chunks_mut::<12>().0) {
-                for (c, target) in pixel.iter().zip(bytes.as_chunks_mut::<4>().0) {
-                    target.copy_from_slice(&c.to_le_bytes());
-                }
-            }
+            als_bytes(row, &mut buffer);
             f.write_all(&buffer)?;
         }
         Ok(Self {
@@ -127,7 +122,17 @@ impl Ebene {
         })
     }
 }
-fn dekodieren(bytes: &[u8]) -> Result<Vec<[f32; 3]>, StaplerFehler> {
+/// Dateiform einer Ebene: je Pixel drei f32, Little Endian. Einzige Serialisierung,
+/// damit Datei und Prüfsumme des Entwicklungscaches dieselben Bytes sehen.
+pub(crate) fn als_bytes(pixel: &[[f32; 3]], aus: &mut Vec<u8>) {
+    aus.resize(pixel.len() * 12, 0);
+    for (p, bytes) in pixel.iter().zip(aus.as_chunks_mut::<12>().0) {
+        for (c, ziel) in p.iter().zip(bytes.as_chunks_mut::<4>().0) {
+            ziel.copy_from_slice(&c.to_le_bytes());
+        }
+    }
+}
+pub(crate) fn dekodieren(bytes: &[u8]) -> Result<Vec<[f32; 3]>, StaplerFehler> {
     if !bytes.len().is_multiple_of(12) {
         return Err(crate::profil::fehler("Beschädigte Pyramidenebene"));
     }

@@ -893,20 +893,31 @@ fn entwickeln(
             .enumerate()
             .map(|(offset, p)| {
                 abbruch(f)?;
-                cache::quelle(
+                let (b, e, report) = cache::quelle(
                     p,
                     &arbeit.join(format!("original-{:04}.f32", next + offset)),
                     o,
                     r.bilder.len(),
-                )
+                )?;
+                // Vorschau gleich hier im Worker: parallel zu den anderen Quellen, und
+                // das volle Bild wird sofort frei.
+                let masse = [b.breite, b.hoehe];
+                let mut small = b;
+                let mut faktor = 1.0;
+                while small.breite.max(small.hoehe) > 2048 {
+                    small = pyramide::halb(&small);
+                    faktor *= 2.0;
+                }
+                Ok((masse, small, faktor, e, report))
             })
             .collect::<Result<Vec<_>, StaplerFehler>>()?;
-        for (offset, (b, e, report)) in results.into_iter().enumerate() {
+        for (offset, (masse, small, faktor, e, report)) in results.into_iter().enumerate() {
             let i = next + offset;
+            let [breite, hoehe] = masse;
             if i == 0 {
-                native = [b.breite, b.hoehe];
+                native = masse;
                 exif = e;
-            } else if native != [b.breite, b.hoehe] {
+            } else if native != masse {
                 let name = |p: &Path| {
                     p.file_name()
                         .map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into())
@@ -914,8 +925,8 @@ fn entwickeln(
                 return Err(fehler(&format!(
                     "Unterschiedliche Bildmaße: {} hat {} × {} px, {} hat {} × {} px. Alle Aufnahmen einer Reihe brauchen dieselbe Größe und dieselbe Lage (hoch oder quer); abweichende Aufnahmen abhaken",
                     name(&r.bilder[i]),
-                    b.breite,
-                    b.hoehe,
+                    breite,
+                    hoehe,
                     name(&r.bilder[0]),
                     native[0],
                     native[1]
@@ -923,16 +934,16 @@ fn entwickeln(
             }
             // Decoder-Spitzen können nur geschätzt werden. Reserviert RGB/RAW/Warp,
             // globale Rekonstruktion und sämtliche 2048er Ausrichtungsansichten.
-            let thumb_pixels = (b.breite * b.hoehe).min(2048 * 2048);
+            let thumb_pixels = (breite * hoehe).min(2048 * 2048);
             let required =
-                b.breite * b.hoehe * 72 + thumb_pixels * r.bilder.len() * 12 + 128 * 1024 * 1024;
+                breite * hoehe * 72 + thumb_pixels * r.bilder.len() * 12 + 128 * 1024 * 1024;
             if required > o.speicher_mb as usize * 1024 * 1024 {
                 return Err(speicher::zu_wenig(
                     &format!(
                         "Das Einlesen von {} Aufnahmen mit {} × {} px",
                         r.bilder.len(),
-                        b.breite,
-                        b.hoehe
+                        breite,
+                        hoehe
                     ),
                     required,
                     o,
@@ -940,16 +951,11 @@ fn entwickeln(
             }
             originale.push(Ebene {
                 pfad: arbeit.join(format!("original-{i:04}.f32")),
-                breite: b.breite,
-                hoehe: b.hoehe,
+                breite,
+                hoehe,
             });
             reports.push(report);
-            let mut small = b;
-            factor = 1.0;
-            while small.breite.max(small.hoehe) > 2048 {
-                small = pyramide::halb(&small);
-                factor *= 2.0;
-            }
+            factor = faktor;
             thumbs.push(small);
             f.stufe(Stufe::Entwickeln, (i + 1) as u64, r.bilder.len() as u64);
         }
