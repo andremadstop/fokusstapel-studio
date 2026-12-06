@@ -87,7 +87,7 @@ More options (`--quality`, `--exposure`, `--no-align`, `--split`), the German na
 | 0 | Fit |
 | Page Up / Page Down | Previous / next source image |
 | F1 | Help |
-| Esc | Cancel, close help or dialog |
+| Esc | Close the open question, help, view or batch panel; when nothing is open, cancel rendering |
 | B | Brush on/off |
 | [ / ] | Brush smaller / larger |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo retouch |

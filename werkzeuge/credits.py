@@ -110,6 +110,9 @@ def abschnitt(daten: dict) -> str:
 def main() -> int:
     pruefen = "--pruefen" in sys.argv[1:]
     alt = DATEI.read_text(encoding="utf-8")
+    if MARKE not in alt:
+        print(f"CREDITS.md: marker line missing ({MARKE})", file=sys.stderr)
+        return 1
     kopf = alt.split(MARKE)[0].rstrip() + "\n\n"
     neu = kopf + abschnitt(metadaten())
     if pruefen:
