@@ -580,3 +580,18 @@ fn dichtes_raster_mit_perspektive_wird_vollstaendig_zugeordnet() {
     assert!(r.befund.zugeordnet_je_bild.iter().all(|&n| n > 1500));
     assert!(!r.befund.kritisch);
 }
+/// Winziger Rahmenmaßstab (f ≈ 10³⁰⁰): Der Stützbereich wird an der Bildkante gekappt,
+/// der Gewichtspuffer bleibt klein, das Ergebnis ist der Mittelwert der Fläche.
+/// Ohne Kappung liefe die Puffergröße über (`usize::MAX + 2`).
+#[test]
+fn winziger_massstab_kappt_den_stuetzbereich() {
+    let b = bild(32, 24, |_, _| 0.5);
+    let r = Rahmen {
+        breite: 1,
+        hoehe: 1,
+        ursprung: [0.0, 0.0],
+        massstab: 1e-300,
+    };
+    let w = warp(&b, Aehnlichkeit::default(), r).unwrap();
+    assert!((w.rgb[0][0] - 0.5).abs() < 1e-4, "{}", w.rgb[0][0]);
+}

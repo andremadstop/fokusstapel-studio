@@ -149,20 +149,29 @@ impl Achsgewichte {
             tabelle: kerntabelle(),
         }
     }
-    /// Gewichte für die Stützstellen `a..=b` um die Position `pos`, angehängt an `aus`.
-    fn berechnen(&self, pos: f64, a: usize, b: usize, aus: &mut Vec<f64>) {
+    /// Gewichte für die Stützstellen `a, a + 1, …` um die Position `pos`, je eins in jedes
+    /// Feld von `aus`. Fester Puffer statt `Vec::push`: Die Längenpflege je Gewicht
+    /// bildete eine Abhängigkeitskette über alle Gewichte.
+    fn berechnen(&self, pos: f64, a: usize, aus: &mut [f64]) {
         let ende = (3 * STUFEN) as f64;
-        aus.extend((a..=b).map(|i| {
-            let t = (pos - i as f64).abs() * self.skala;
-            if t >= ende {
-                return 0.0;
-            }
-            // t < 3·STUFEN, also k + 1 ≤ 3·STUFEN innerhalb der Tabelle.
-            let k = t as usize;
-            let r = t - k as f64;
-            let (w0, w1) = (self.tabelle[k], self.tabelle[k + 1]);
-            w0 + r * (w1 - w0)
-        }));
+        // Tabelle und Skala lokal, damit die Schleife sie nicht je Schritt neu lädt. Die
+        // Stützstelle läuft als f64-Zähler mit; ganze Zahlen sind exakt, der Wert gleicht
+        // `i as f64`, spart aber die teure Wandlung usize → f64.
+        let (tabelle, skala) = (self.tabelle, self.skala);
+        let mut stelle = a as f64;
+        for w in aus.iter_mut() {
+            let t = (pos - stelle).abs() * skala;
+            stelle += 1.0;
+            *w = if t >= ende {
+                0.0
+            } else {
+                // t < 3·STUFEN, also k + 1 ≤ 3·STUFEN innerhalb der Tabelle.
+                let k = t as usize;
+                let r = t - k as f64;
+                let (w0, w1) = (tabelle[k], tabelle[k + 1]);
+                w0 + r * (w1 - w0)
+            };
+        }
     }
 }
 /// Rückwärtsabtastung mit Lanczos-3, beim Verkleinern verbreiterter Tiefpass, beim
@@ -190,6 +199,22 @@ fn abtastverhaeltnis(t: Aehnlichkeit, r: Rahmen) -> Result<f64, StaplerFehler> {
     }
     Ok(f)
 }
+/// `v.ceil().max(0.0) as usize` ohne libm-Aufruf (das x86-64-Grundprofil hat keinen
+/// Rundungsbefehl, `ceil` ist dort ein Funktionsaufruf je Pixel). Nur für Bildkoordinaten
+/// gedacht: exakt für v < 2⁵³.
+fn untere_grenze(v: f64) -> usize {
+    debug_assert!(v < 9_007_199_254_740_992.0, "keine Bildkoordinate: {v}");
+    if v <= 0.0 {
+        return 0;
+    }
+    let k = v as i64;
+    (if (k as f64) < v { k + 1 } else { k }) as usize
+}
+/// `v.floor().min(letzte as f64) as usize` für v ≥ 0: Abschneiden ist dort `floor`.
+fn obere_grenze(v: f64, letzte: usize) -> usize {
+    debug_assert!(v >= 0.0);
+    (v as usize).min(letzte)
+}
 fn warp_intern(
     bild: &Bild,
     t: Aehnlichkeit,
@@ -200,8 +225,13 @@ fn warp_intern(
     debug_assert_eq!(f.to_bits(), gewichte.f.to_bits(), "Gewichte für anderes f");
     let radius = 3.0 * f;
     let mut out = Vec::with_capacity(r.breite * r.hoehe);
-    let mut wx = Vec::new();
-    let mut wy = Vec::new();
+    // Stützbereich je Achse: x1 − x0 ≤ ⌊2·radius⌋ und < Bildkante, also höchstens
+    // min(⌊2·radius⌋, Kante) + 1 Stellen; ein Feld Reserve. Die Kappung an der Kante hält
+    // den Puffer bei sehr großem f (winziger Maßstab) so klein wie früher den `Vec`.
+    let kante = bild.breite.max(bild.hoehe) as f64;
+    let stellen = (2.0 * radius).floor().min(kante) as usize + 2;
+    let mut puffer_x = vec![0.0_f64; stellen];
+    let mut puffer_y = vec![0.0_f64; stellen];
     for y in 0..r.hoehe {
         for x in 0..r.breite {
             let p = t.punkt([
@@ -212,25 +242,34 @@ fn warp_intern(
                 p[0] + (bild.breite - 1) as f64 / 2.0,
                 p[1] + (bild.hoehe - 1) as f64 / 2.0,
             );
-            if xx < 0.0 || yy < 0.0 || xx > (bild.breite - 1) as f64 || yy > (bild.hoehe - 1) as f64
+            // NaN (etwa aus inf − inf bei absurden Transformationen) besteht keinen der
+            // Vergleiche, darum ausdrücklich.
+            if !xx.is_finite()
+                || !yy.is_finite()
+                || xx < 0.0
+                || yy < 0.0
+                || xx > (bild.breite - 1) as f64
+                || yy > (bild.hoehe - 1) as f64
             {
                 return Err(fehler("Rahmen liegt außerhalb des gemeinsamen Bildfelds"));
             }
-            let x0 = (xx - radius).ceil().max(0.0) as usize;
-            let x1 = (xx + radius).floor().min((bild.breite - 1) as f64) as usize;
-            let y0 = (yy - radius).ceil().max(0.0) as usize;
-            let y1 = (yy + radius).floor().min((bild.hoehe - 1) as f64) as usize;
-            wx.clear();
-            wy.clear();
-            gewichte.berechnen(xx, x0, x1, &mut wx);
-            gewichte.berechnen(yy, y0, y1, &mut wy);
+            let x0 = untere_grenze(xx - radius);
+            let x1 = obere_grenze(xx + radius, bild.breite - 1);
+            let y0 = untere_grenze(yy - radius);
+            let y1 = obere_grenze(yy + radius, bild.hoehe - 1);
+            debug_assert!(x1 - x0 < stellen && y1 - y0 < stellen);
+            let wx = &mut puffer_x[..=x1 - x0];
+            let wy = &mut puffer_y[..=y1 - y0];
+            gewichte.berechnen(xx, x0, wx);
+            gewichte.berechnen(yy, y0, wy);
+            let (wx, wy) = (&*wx, &*wy);
             // Zeilenweise: erst entlang x mit wx gewichten, dann die Zeilensumme mit wy.
             // Gleiche Summe wie Σ wx·wy·Pixel, nur ohne Produkt und Indexprüfung je Stelle.
             let mut sum = [0.0_f64; 3];
-            for (j, &gy) in (y0..=y1).zip(&wy) {
+            for (j, &gy) in (y0..=y1).zip(wy) {
                 let zeile = &bild.rgb[j * bild.breite + x0..=j * bild.breite + x1];
                 let mut z = [0.0_f64; 3];
-                for (p, &gx) in zeile.iter().zip(&wx) {
+                for (p, &gx) in zeile.iter().zip(wx) {
                     z[0] += gx * f64::from(p[0]);
                     z[1] += gx * f64::from(p[1]);
                     z[2] += gx * f64::from(p[2]);
@@ -343,13 +382,51 @@ pub fn warp_mit_pool(
 
 #[cfg(test)]
 mod tests {
-    use super::{lanczos, Achsgewichte};
+    use super::{lanczos, obere_grenze, untere_grenze, Achsgewichte};
+
+    /// Die Grenzhelfer liefern dieselben Indizes wie `ceil`/`floor` mit Kappung, auch
+    /// bei ganzen, negativen und knapp neben ganzen Werten.
+    #[test]
+    fn grenzen_gleich_ceil_floor() {
+        let mut werte = vec![
+            0.0,
+            -0.0,
+            1.0,
+            2.5,
+            -2.5,
+            5_987.0,
+            5_999.999_999,
+            1e-300,
+            -1e-300,
+        ];
+        for k in 0..20_000 {
+            let v = k as f64 * 0.300_017 - 3.1;
+            werte.extend([
+                v,
+                v.next_up(),
+                v.next_down(),
+                v.round(),
+                v.round().next_up(),
+            ]);
+        }
+        for v in werte {
+            assert_eq!(untere_grenze(v), v.ceil().max(0.0) as usize, "untere {v:e}");
+            if v >= 0.0 {
+                for letzte in [0, 3, 5999] {
+                    assert_eq!(
+                        obere_grenze(v, letzte),
+                        v.floor().min(letzte as f64) as usize,
+                        "obere {v:e} {letzte}"
+                    );
+                }
+            }
+        }
+    }
 
     /// Größte absolute Abweichung über alle Stützstellen `a..=b` um `pos`.
     fn abweichung(g: &Achsgewichte, pos: f64, a: usize, b: usize) -> f64 {
-        let mut aus = Vec::new();
-        g.berechnen(pos, a, b, &mut aus);
-        assert_eq!(aus.len(), b - a + 1);
+        let mut aus = vec![0.0; b - a + 1];
+        g.berechnen(pos, a, &mut aus);
         (a..=b)
             .zip(&aus)
             .map(|(i, w)| (w - lanczos((pos - i as f64) / g.f)).abs())
@@ -388,8 +465,8 @@ mod tests {
     #[test]
     fn achsgewichte_verschoben_faellt_auf() {
         let g = Achsgewichte::neu(1.0);
-        let mut aus = Vec::new();
-        g.berechnen(10.3, 8, 13, &mut aus);
+        let mut aus = vec![0.0; 6];
+        g.berechnen(10.3, 8, &mut aus);
         assert!((aus[0] - lanczos(2.3)).abs() < 1e-8);
         let verschoben = (8..=13)
             .zip(&aus)
