@@ -2,21 +2,7 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## Unveröffentlicht
-
-### Geändert
-
-- Schnelleres Stapeln, gemessen an 18 CR3 mit 24 Mpx auf 8 Kernen / 16 Threads: Gewichtet 58 → 39 s, Tiefenkarte 52 → 33 s, Pyramide 76 → 52 s.
-  - Das Ausrichten nimmt die Lanczos-3-Gewichte aus einer fein abgetasteten Kerntabelle statt zwei Sinus je Stützstelle zu rechnen (Fehler der Gewichte ≤ 6,8·10⁻⁹). Die Ergebnisbilder unterscheiden sich vom vorigen Stand an weniger als 0,1 % der Pixel um höchstens eine 16-Bit-Stufe. Bei der Tiefenkarte wechseln an diesen Stellen vereinzelt Entscheidungen zwischen benachbarten Aufnahmen.
-  - Die Registrierung misst die Bildpaare parallel, so viele wie Threads und Speicherbudget zulassen. Das Ergebnis ist bitgleich zur Messung nacheinander.
-  - Das Einlesen dauert 15 → 11 s, bitgleich. Die Prüfsumme des Entwicklungscaches wird blockweise parallel aus dem Speicher berechnet, statt die geschriebene Datei noch einmal zu lesen und auf einem Kern zu hashen. Vorschau und EXIF-Drehung laufen parallel je Aufnahme. Beim Fortsetzen eines abgebrochenen Laufs wird jede Cache-Datei nur noch einmal gelesen.
-  - Der Entwicklungscache hat dadurch Schlüsselversion 3. Ein Arbeitsordner eines älteren Stands wird nicht weiterverwendet (Meldung „neuen Zielordner wählen“).
-  - Das Ausrichten in voller Auflösung rechnet die Filtergewichte in einen festen Puffer und ohne Wandlung des Stützstellen-Index in eine Gleitkommazahl; ohne libm-Aufruf für die Grenzen des Stützbereichs. Etwa 12 % schneller, bitgleich.
-  - Nach dem Stapeln dauern Vorschau und Export 2,3 → 1,2 s, bitgleich: Das Ergebnis-TIFF wird streifenweise parallel gelesen, und die EXIF-Daten der ersten RAW-Aufnahme kommen nur noch aus den Metadaten, ohne die Sensordaten zu dekodieren.
-- Der Fortschritt der Stufe „Ausrichten“ erreicht jetzt 100 % (zählte bisher bis n−1 von n).
-- Miniaturen werden erst mit dem nächsten Bild als Textur angelegt, nicht schon bei verborgenem Fenster. Ein spät eintreffendes Ergebnis für eine inzwischen neu geschriebene Datei ersetzt die Miniatur nicht mehr.
-
-## 0.1.0 – 2026-12-05
+## 0.1.0 – 2026-12-06
 
 Erste öffentliche Version.
 
@@ -34,3 +20,5 @@ Erste öffentliche Version.
 - Oberfläche und Kommandozeile auf Deutsch und Englisch.
 - Desktop-Datei, Icon und AppStream-Metadaten in `paket/`.
 - Prüfstand für eigene Messungen (`crates/fokus-stapler/examples/studio_pruefstand.rs`).
+- Bitgleich wiederholbare Ergebnisse (unabhängig von Kachelung und Threadzahl); `stapel.json` neben jedem Ergebnis hält Version, Verfahren, Parameter und die SHA-256 der Quellbilder fest.
+- Laufzeit, gemessen an 18 CR3 mit 24 Mpx auf 8 Kernen / 16 Threads: Gewichtet 39 s, Tiefenkarte 33 s, Pyramide 52 s; Vorschau und Export danach 1,2 s.

@@ -71,7 +71,7 @@
     <control>keyboard</control>
   </supports>
   <releases>
-    <release version="0.1.0" type="development" date="2026-12-05">
+    <release version="0.1.0" type="development" date="2026-12-06">
       <description>
         <p>First public version.</p>
       </description>
