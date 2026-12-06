@@ -71,6 +71,11 @@ impl Texturen {
     /// [`Texturen::hochladen`], also mit dem nächsten Bild: Ereignisse kommen auch in
     /// `logic` ohne Bild an, und egui höbe die Uploads bis zum Aufwachen auf.
     pub fn miniatur_einlegen(&mut self, pfad: PathBuf, ergebnis: Result<ColorImage, String>) {
+        // Nur angeforderte Pfade: Nach `vergessen` (Datei neu geschrieben) oder `leeren`
+        // (neue Sitzung) ist ein spät eintreffendes Ergebnis veraltet.
+        if !matches!(self.miniaturen.get(&pfad), Some(Laden::Laedt)) {
+            return;
+        }
         match ergebnis {
             Ok(b) => self.miniaturen_ausstehend.push((pfad, b)),
             Err(e) => {
@@ -230,6 +235,7 @@ mod tests {
         let mut t = Texturen::default();
         let vorher = anzahl();
         let pfad = PathBuf::from("/a.png");
+        t.miniaturen.insert(pfad.clone(), Laden::Laedt);
         t.miniatur_einlegen(
             pfad.clone(),
             Ok(ColorImage::filled([4, 3], egui::Color32::RED)),
@@ -249,12 +255,38 @@ mod tests {
         let mut t = Texturen::default();
         let pfad = PathBuf::from("/a.png");
         let bild = || Ok(ColorImage::filled([4, 3], egui::Color32::RED));
+        t.miniaturen.insert(pfad.clone(), Laden::Laedt);
         t.miniatur_einlegen(pfad.clone(), bild());
         assert!(t.wartet(), "wartende Miniatur zählt als offen");
         t.miniatur_einlegen(pfad.clone(), Err("kaputt".into()));
         t.hochladen(&ctx);
         assert!(matches!(t.miniaturen.get(&pfad), Some(Laden::Fehler(_))));
         assert!(!t.wartet());
+        // Erneut angefordert (wie nach `vergessen` und neuem `miniatur`).
+        t.miniaturen.insert(pfad.clone(), Laden::Laedt);
+        t.miniatur_einlegen(pfad.clone(), bild());
+        t.hochladen(&ctx);
+        assert!(matches!(t.miniaturen.get(&pfad), Some(Laden::Fertig(_))));
+    }
+
+    /// Ein Ergebnis für einen nicht (mehr) angeforderten Pfad wird verworfen, etwa nach
+    /// `vergessen`; Gegenprobe: angefordert wird es übernommen.
+    #[test]
+    fn spaetes_ergebnis_nach_vergessen_wird_verworfen() {
+        let ctx = egui::Context::default();
+        let mut t = Texturen::default();
+        let pfad = PathBuf::from("/a.png");
+        let bild = || Ok(ColorImage::filled([4, 3], egui::Color32::RED));
+        t.miniaturen.insert(pfad.clone(), Laden::Laedt);
+        t.vergessen(&pfad);
+        t.miniatur_einlegen(pfad.clone(), bild());
+        t.miniatur_einlegen(pfad.clone(), Err("alt".into()));
+        t.hochladen(&ctx);
+        assert!(
+            !t.miniaturen.contains_key(&pfad),
+            "veraltetes Ergebnis übernommen"
+        );
+        t.miniaturen.insert(pfad.clone(), Laden::Laedt);
         t.miniatur_einlegen(pfad.clone(), bild());
         t.hochladen(&ctx);
         assert!(matches!(t.miniaturen.get(&pfad), Some(Laden::Fertig(_))));
