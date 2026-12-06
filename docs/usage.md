@@ -44,13 +44,13 @@ On the right: method (Weighted, Depth map, Pyramid), radius, smoothing, align. T
 
 Each result becomes a card in the output list at the bottom (thumbnail, method, radius, smoothing, duration such as "52 s" or "1:24 min") and stays there. **Space** or the "Before/After" button toggles the divider: on the left the active result, on the right the selected source image, both labelled on the image. **1** shows 100 %, **0** fits the image; the button above the image toggles between the two.
 
-![Before/after divider](bilder/vergleich.jpg)
+![Before/after divider](bilder/vergleich-en.jpg)
 
 ## Retouch
 
 **B**, the "Brush" button above the image or Edit → Brush turns on the brush for the active result. The source is the source image selected on the left (aligned to the result) or, via right-click in the output list, another result. Size in screen points (default 40 pt, independent of zoom; the tooltip gives the size in image pixels) with the slider or **[** / **]**, hardness with the slider (100 % = hard edge). **Ctrl+Z** undoes a stroke, **Ctrl+Shift+Z** redoes it. The retouch is saved in the background shortly after the last stroke; the rendered image stays unchanged. "Discard retouch …" (Edit menu) deletes all strokes of the result.
 
-![Retouching with the brush](bilder/retusche.jpg)
+![Retouching with the brush](bilder/retusche-en.jpg)
 
 ## Save
 
@@ -60,7 +60,7 @@ Each result becomes a card in the output list at the bottom (thumbnail, method, 
 
 Stack → Batch processing … opens the queue in the middle. Add folders by choosing them or by dragging them into the window; a folder can be split into series by time gap or a fixed number of images. All series run one after another with the same settings (taken from the open session when the queue is opened). The target is each series' working folder or a folder you specify. The list shows name, number of images and status for each series; the tooltip on the number of images shows where the series is located. While the batch is running, rendering in the window is disabled, and vice versa.
 
-![Batch processing](bilder/stapel.jpg)
+![Batch processing](bilder/stapel-en.jpg)
 
 Without the window:
 

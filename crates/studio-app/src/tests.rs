@@ -1620,8 +1620,8 @@ fn doku_reihe(o: &Path) {
 
 /// Bilder für README und Bedienung (`docs/bilder/`) bei 1440 × 900: eine synthetische
 /// Fokusreihe (je Aufnahme ein anderer Streifen scharf), echt gerendert mit Pyramide 8/4 und
-/// Gewichtet 16/10; Fenster auf Englisch und Deutsch, Retusche, Vorher/Nachher und
-/// Stapelverarbeitung auf Deutsch. Schreibt PNG nach `target/doku-bilder/`;
+/// Gewichtet 16/10; Fenster, Retusche, Vorher/Nachher und Stapelverarbeitung auf
+/// Englisch und Deutsch. Schreibt PNG nach `target/doku-bilder/`;
 /// daraus JPEG ohne Metadaten (`magick … -strip -quality 85`). Kein Prüftest, daher
 /// ignoriert.
 #[test]
@@ -1638,6 +1638,9 @@ fn doku_bilder() {
     doku_reihe(&o);
     for (sprache, ansicht, name) in [
         (Sprache::En, DokuAnsicht::Fenster, "fenster-en"),
+        (Sprache::En, DokuAnsicht::Pinsel, "retusche-en"),
+        (Sprache::En, DokuAnsicht::Vergleich, "vergleich-en"),
+        (Sprache::En, DokuAnsicht::Stapel, "stapel-en"),
         (Sprache::De, DokuAnsicht::Fenster, "fenster"),
         (Sprache::De, DokuAnsicht::Pinsel, "retusche"),
         (Sprache::De, DokuAnsicht::Vergleich, "vergleich"),
@@ -1694,7 +1697,7 @@ fn doku_bilder() {
             DokuAnsicht::Stapel => {
                 let app = h.state_mut();
                 app.stapel.oeffnen(app.sitzung.as_ref());
-                let (stufe, text) = app.stapel.ablegen(std::slice::from_ref(&o));
+                let (stufe, text) = app.stapel.ablegen_in(std::slice::from_ref(&o), sprache);
                 app.melden(stufe, text);
             }
         }
@@ -1704,7 +1707,12 @@ fn doku_bilder() {
         }
         if ansicht == DokuAnsicht::Pinsel {
             // Das Panel scrollt; „Retusche verwerfen …“ soll im Bild sein.
-            h.get_by_label("Retusche verwerfen …").scroll_to_me();
+            let verwerfen = if sprache == Sprache::De {
+                "Retusche verwerfen …"
+            } else {
+                "Discard retouch …"
+            };
+            h.get_by_label(verwerfen).scroll_to_me();
             h.run_steps(5);
         }
         h.render()
