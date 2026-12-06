@@ -287,6 +287,12 @@ pub fn registrieren_mit(
             let mut n = erledigt
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // Unter der Sperre noch einmal prüfen: Ein Abbruch kann in der Meldung
+            // eines anderen Paars gesetzt worden sein, während dieses auf die Sperre
+            // wartete; sonst käme danach noch eine Meldung (bis „fertig“).
+            if f.abgebrochen() {
+                return None;
+            }
             *n += 1;
             f.stufe(Stufe::Ausrichten, *n, gesamt);
             Some((start, messung))
