@@ -69,6 +69,10 @@ Installing with a menu entry: [Usage → Install](docs/bedienung.md#installieren
 - [Architecture](docs/architektur.md) (German)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md) · [Credits and licences](CREDITS.md)
 
+## Customisation
+
+Built for my own needs. Requests are welcome as an [issue](https://github.com/andremadstop/fokusstapel-studio/issues/new/choose); customisation or further development for your own use case is possible on request: kontakt@souverain-systems.de.
+
 ## Licence
 
 [EUPL-1.2](LICENSE), rights holder Andre Stiebitz. The RAW decoder rawler is licensed under LGPL-2.1 and is linked unmodified as a library; details in [CREDITS.md](CREDITS.md).

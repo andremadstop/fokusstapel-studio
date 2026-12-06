@@ -69,6 +69,10 @@ Installation mit Startmenü-Eintrag: [Bedienung → Installieren](docs/bedienung
 - [Architektur](docs/architektur.md)
 - [Mitarbeit](CONTRIBUTING.md) · [Sicherheit](SECURITY.md) · [Änderungen](CHANGELOG.md) · [Danksagung und Lizenzen](CREDITS.md)
 
+## Anpassung
+
+Gebaut für den eigenen Bedarf. Wünsche gern als [Issue](https://github.com/andremadstop/fokusstapel-studio/issues/new/choose); eine Anpassung oder Weiterentwicklung für eigene Anwendungen ist auf Anfrage möglich: kontakt@souverain-systems.de.
+
 ## Lizenz
 
 [EUPL-1.2](LICENSE), Rechteinhaber Andre Stiebitz. Der RAW-Dekoder rawler steht unter LGPL-2.1 und wird unverändert als Bibliothek eingebunden; Einzelheiten in [CREDITS.md](CREDITS.md).
