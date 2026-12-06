@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 PLATTFORM = "x86_64-unknown-linux-gnu"
-MARKE = "<!-- Ab hier erzeugt von werkzeuge/credits.py, nicht von Hand ändern. -->"
+MARKE = "<!-- Generated below by werkzeuge/credits.py; do not edit by hand. -->"
 DATEI = Path("CREDITS.md")
 
 
@@ -76,7 +76,7 @@ def tabelle(pakete: list[dict]) -> list[str]:
         liste = sorted(gruppen[lizenz], key=lambda p: (p["name"], p["version"]))
         namen = ", ".join(f"{p['name']} {p['version']}" for p in liste)
         zeilen.append(f"| {lizenz} | {len(liste)} | {namen} |")
-    return ["| Lizenz | Anzahl | Crates |", "|---|---|---|", *zeilen]
+    return ["| Licence | Count | Crates |", "|---|---|---|", *zeilen]
 
 
 def abschnitt(daten: dict) -> str:
@@ -88,18 +88,18 @@ def abschnitt(daten: dict) -> str:
     zeilen = [
         MARKE,
         "",
-        "## Alle Crates",
+        "## All crates",
         "",
-        f"Stand von `Cargo.lock`, Zielplattform `{PLATTFORM}`: "
-        f"{len(fremd)} fremde Crates, davon {len(fremd_programm)} im Programm und "
-        f"{len(fremd_bau)} nur zum Bauen (build.rs, Makros) oder in Tests. Neu erzeugen mit "
+        f"State of `Cargo.lock`, target platform `{PLATTFORM}`: "
+        f"{len(fremd)} third-party crates, {len(fremd_programm)} of them in the program and "
+        f"{len(fremd_bau)} only for building (build.rs, macros) or in tests. Regenerate with "
         "`python3 werkzeuge/credits.py`.",
         "",
-        "### Im Programm",
+        "### In the program",
         "",
         *tabelle(fremd_programm),
         "",
-        "### Nur zum Bauen (build.rs, Makros) oder in Tests",
+        "### Only for building (build.rs, macros) or in tests",
         "",
         *tabelle(fremd_bau),
         "",
@@ -114,7 +114,7 @@ def main() -> int:
     neu = kopf + abschnitt(metadaten())
     if pruefen:
         if neu != alt:
-            print("CREDITS.md ist veraltet: python3 werkzeuge/credits.py ausführen.",
+            print("CREDITS.md is out of date: run python3 werkzeuge/credits.py.",
                   file=sys.stderr)
             return 1
         return 0

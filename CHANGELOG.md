@@ -21,4 +21,4 @@ First public release.
 - Desktop file, icon and AppStream metadata in `paket/`.
 - Test bench for your own measurements (`crates/fokus-stapler/examples/studio_pruefstand.rs`).
 - Bit-identical, repeatable results (independent of tiling and thread count); `stapel.json` next to each result records version, method, parameters and the SHA-256 of the source images.
-- Run time, measured on 18 CR3 files with 24 Mpx on 8 cores / 16 threads: weighted 39 s, depth map 33 s, pyramid 52 s; preview and export afterwards 1.2 s.
+- Run time, measured on 18 CR3 files with 26 MP on 8 cores / 16 threads: weighted 39 s, depth map 33 s, pyramid 52 s; preview and export afterwards 1.2 s.
