@@ -1,6 +1,6 @@
 //! Gerätefreie RAW-Entwicklung. RGB bleibt bis zur Ausgabe linear und unbeschnitten.
 //!
-//! Messwerte in den Kommentaren beziehen sich auf die Reihen 1–3 aus `docs/messungen.md`.
+//! Messwerte in den Kommentaren beziehen sich auf die Reihen 1–3 aus `docs/measurements.md`.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 

@@ -1,19 +1,19 @@
-# Auf wessen Schultern
+# On whose shoulders
 
-| Projekt | Lizenz | Wie es steckt |
+| Project | Licence | How it is used |
 |---|---|---|
-| [egui / eframe](https://github.com/emilk/egui) | MIT / Apache-2.0 | Oberfläche |
-| [rawler](https://github.com/dnglab/dnglab) | LGPL-2.1 | RAW-Dekoder |
-| [image](https://github.com/image-rs/image), [tiff](https://github.com/image-rs/image-tiff) | MIT / Apache-2.0 | Bilddateien lesen und schreiben |
-| [rayon](https://github.com/rayon-rs/rayon) | MIT / Apache-2.0 | Parallelisierung |
-| [serde](https://serde.rs), serde_json, sha2 | MIT / Apache-2.0 | Sitzungsdateien, Prüfsummen |
-| [chrono](https://github.com/chronotope/chrono) | MIT / Apache-2.0 | Ortszeit in Meldungen |
-| egui-Standardschriften (epaint_default_fonts) | OFL-1.1 / Ubuntu-font-1.0 | Ersatzschriften von egui, über eframe mitgebaut |
-| [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) | OFL-1.1 | Schrift der Oberfläche |
+| [egui / eframe](https://github.com/emilk/egui) | MIT / Apache-2.0 | user interface |
+| [rawler](https://github.com/dnglab/dnglab) | LGPL-2.1 | RAW decoder |
+| [image](https://github.com/image-rs/image), [tiff](https://github.com/image-rs/image-tiff) | MIT / Apache-2.0 | reading and writing image files |
+| [rayon](https://github.com/rayon-rs/rayon) | MIT / Apache-2.0 | parallelisation |
+| [serde](https://serde.rs), serde_json, sha2 | MIT / Apache-2.0 | session files, checksums |
+| [chrono](https://github.com/chronotope/chrono) | MIT / Apache-2.0 | local time in messages |
+| egui default fonts (epaint_default_fonts) | OFL-1.1 / Ubuntu-font-1.0 | egui's fallback fonts, built in via eframe |
+| [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) | OFL-1.1 | user interface font |
 
-Die vollständige Liste aller Crates steht unten. `cargo deny check` (Regeln in `deny.toml`) prüft Lizenzen und Quellen: erlaubt sind permissive Lizenzen, LGPL-2.1 nur für rawler, freie Schriftlizenzen nur für die egui-Standardschriften, Quellen nur crates.io.
+The full list of all crates is below. `cargo deny check` (rules in `deny.toml`) checks licences and sources: permissive licences are allowed, LGPL-2.1 only for rawler, free font licences only for the egui default fonts, and crates.io as the only source.
 
-rawler wird unverändert als Cargo-Bibliothek gebaut und statisch gelinkt. Wer rawler austauschen will, ändert die Version in `crates/fokus-stapler/Cargo.toml` und baut neu; der Quelltext des ganzen Programms liegt in diesem Repo.
+rawler is built unmodified as a Cargo library and linked statically. To replace rawler, change its version in `crates/fokus-stapler/Cargo.toml` and rebuild; the source code of the whole program is in this repository.
 
 <!-- Ab hier erzeugt von werkzeuge/credits.py, nicht von Hand ändern. -->
 

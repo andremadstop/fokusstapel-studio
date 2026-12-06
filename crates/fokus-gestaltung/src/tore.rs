@@ -292,7 +292,7 @@ fn ds_16_leitfaden_nennt_jedes_token() {
     let wurzel = Path::new(env!("CARGO_MANIFEST_DIR"));
     let stil =
         std::fs::read_to_string(wurzel.join("../fokus-gestaltung/src/stil.rs")).unwrap_or_default();
-    let doku = std::fs::read_to_string(wurzel.join("../../docs/stil.md")).unwrap_or_default();
+    let doku = std::fs::read_to_string(wurzel.join("../../docs/style.md")).unwrap_or_default();
     let mut fehlt = Vec::new();
     for z in stil.lines() {
         let z = z.trim_start();
@@ -309,6 +309,6 @@ fn ds_16_leitfaden_nennt_jedes_token() {
     }
     assert!(
         fehlt.is_empty(),
-        "docs/stil.md nennt diese Token nicht: {fehlt:?}"
+        "docs/style.md nennt diese Token nicht: {fehlt:?}"
     );
 }

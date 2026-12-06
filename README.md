@@ -1,78 +1,78 @@
 # fokusstapel-studio
 
-**Deutsch** · [English](README.en.md)
+**English** · [Deutsch](README.de.md)
 
-![Fenster mit einer Fokusreihe aus fünf Aufnahmen und zwei Ergebnissen](docs/bilder/fenster.jpg)
+![Window with a focus series of five shots and two results](docs/bilder/fenster-en.jpg)
 
-Fokusstapeln für Linux: Die App verrechnet eine Fokusreihe (gleiches Motiv, Schärfeebene von Bild zu Bild verschoben) zu einem Bild, das von vorn bis hinten scharf ist. Bedienung im Fenster oder auf der Kommandozeile.
+Focus stacking for Linux: the app merges a focus series (same subject, plane of focus moved from shot to shot) into one image that is sharp from front to back. Use it in a window or from the command line.
 
-## Was die App kann
+## What the app does
 
-- **Einlesen:** RAW über [rawler](https://github.com/dnglab/dnglab) (`cr3`, `cr2`, `nef`, `arw`, `orf`, `rw2`, `raf`, `dng`, `pef`), außerdem TIFF, JPEG und PNG. RGB bleibt bis zur Ausgabe linear.
-- **Ausrichten:** Jede Aufnahme wird per Ähnlichkeitstransformation (Verschiebung, Drehung, Maßstab) auf eine Referenz registriert. Der Maßstab fängt die Vergrößerungsänderung beim Fokussieren (Fokusatmung) ab; das Ergebnis ist auf die gemeinsame Bildfläche beschnitten. Abschaltbar.
-- **Drei Methoden**, jede mit den Reglern Radius und Glättung:
-  - **Gewichtet:** Jedes Pixel ist eine Mischung aller Aufnahmen, gewichtet nach lokalem Kontrast. Gemischt wird in einer Laplace-Pyramide, das Ergebnis bleibt in der Spanne der Quellwerte. Weich, gut bei glatten Flächen und Haaren.
-  - **Tiefenkarte:** Je Pixel wird die schärfste Aufnahme bestimmt; unsichere Stellen (texturloser Grund) übernehmen die Tiefe ihrer Umgebung, die Karte wird geglättet. Gut bei klaren Kanten; die Tiefenkarte liegt als 16-Bit-TIFF (`tiefe16.tiff`) im Ergebnisordner unter `.fokusstapel-studio/ergebnisse/<nnn>/`.
-  - **Pyramide:** Die Aufnahmen werden in Laplace-Pyramiden zerlegt, je Band und Stelle entscheidet die Schärfe, welche Aufnahme beiträgt. Viel Detail, auch wo sich Kanten kreuzen. Standard.
-- **Helligkeit angleichen:** Vor dem Mischen werden Vignettierung und Belichtungsunterschiede zwischen den Aufnahmen im Grund ausgeglichen, damit der Hintergrund nicht fleckig oder dunkler wird. Dazu eine Belichtungskorrektur in Blenden.
-- **Volle Auflösung:** Gerechnet wird in Kacheln mit einem Speicherbudget aus dem freien Arbeitsspeicher; auch Reihen mit 45 MP je Bild laufen durch ([Messungen](docs/messungen.md)).
-- **Vergleichen:** Jedes Ergebnis bleibt als Karte in der Ausgabeliste. Ein Vorher/Nachher-Teiler stellt Ergebnis und Quellbild gegenüber, dazu 100 %, Einpassen und eine 200-%-Lupe.
-- **Retusche:** Ein Pinsel malt aus einer ausgerichteten Aufnahme oder einem anderen Ergebnis ins aktive Ergebnis, mit Größe, Härte, Rückgängig und Wiederholen. Nicht zerstörend: Das gerenderte Bild bleibt unverändert.
-- **Stapelverarbeitung:** Mehrere Ordner, oder ein Ordner geteilt nach Zeitabstand bzw. fester Bildzahl, laufen nacheinander mit denselben Einstellungen, im Fenster oder per Kommandozeile.
-- **Speichern:** TIFF 16 Bit, PNG 16 Bit oder JPEG (Qualität 1–100), mit den EXIF-Daten der ersten Aufnahme.
-- **Sprache:** Deutsch oder Englisch, aus der Umgebung (`LC_ALL`, `LC_MESSAGES`, `LANG`) oder unter Ansicht → Sprache.
+- **Input:** RAW via [rawler](https://github.com/dnglab/dnglab) (`cr3`, `cr2`, `nef`, `arw`, `orf`, `rw2`, `raf`, `dng`, `pef`), plus TIFF, JPEG and PNG. RGB stays linear until output.
+- **Alignment:** every shot is registered to a reference with a similarity transform (shift, rotation, scale). The scale term corrects the change in magnification while focusing (focus breathing); the result is cropped to the common image area. Can be switched off.
+- **Three methods**, each with the controls radius and smoothing:
+  - **Weighted:** every pixel is a blend of all shots, weighted by local contrast. Blending happens in a Laplacian pyramid, and the result stays within the range of the source values. Soft; good for smooth surfaces and hair.
+  - **Depth map:** the sharpest shot is found for each pixel; uncertain areas (textureless background) take the depth of their surroundings, and the map is smoothed. Good for clear edges; the depth map is kept as a 16-bit TIFF (`tiefe16.tiff`) in the result folder under `.fokusstapel-studio/ergebnisse/<nnn>/`.
+  - **Pyramid:** the shots are decomposed into Laplacian pyramids, and per band and location sharpness decides which shot contributes. Lots of detail, even where edges cross. Default.
+- **Brightness matching:** before blending, vignetting and exposure differences between the shots are evened out in the background, so it does not turn blotchy or darker. An exposure correction in stops is available as well.
+- **Full resolution:** processing runs in tiles with a memory budget derived from free RAM; even series with 45 MP per image are processed ([measurements](docs/measurements.md)).
+- **Comparison:** every result stays as a card in the output list. A before/after divider shows the result next to the source image, plus 100 %, fit and a 200 % loupe.
+- **Retouch:** a brush paints from an aligned shot or another result into the active result, with size, hardness, undo and redo. Non-destructive: the rendered image stays unchanged.
+- **Batch processing:** several folders, or one folder split by time gap or a fixed number of images, run one after another with the same settings, in the window or from the command line.
+- **Saving:** 16-bit TIFF, 16-bit PNG or JPEG (quality 1–100), with the EXIF data of the first shot.
+- **Language:** German or English, taken from the environment (`LC_ALL`, `LC_MESSAGES`, `LANG`) or chosen under View → Language.
 
-Quellbilder werden nie verändert, verschoben oder gelöscht.
+Source images are never modified, moved or deleted.
 
-## Kommandozeile
-
-```sh
-fokusstapel-studio                     # Fenster
-fokusstapel-studio ORDNER              # Fenster mit diesem Ordner
-fokusstapel-studio stapeln ORDNER… [Optionen]
-fokusstapel-studio --hilfe | --version
-```
-
-Beispiel: zwei Reihen mit der Methode Pyramide als JPEG in einen Zielordner.
+## Command line
 
 ```sh
-fokusstapel-studio stapeln reihe-1 reihe-2 --methode pyramide --radius 8 --glaettung 4 \
-    --ausgabe jpeg --qualitaet 92 --ziel ~/Bilder/gestapelt
+fokusstapel-studio                     # window
+fokusstapel-studio FOLDER              # window with this folder
+fokusstapel-studio stack FOLDER… [options]
+fokusstapel-studio --help | --version
 ```
 
-| Option | Werte |
+Example: two series with the pyramid method as JPEG into a target folder.
+
+```sh
+fokusstapel-studio stack series-1 series-2 --method pyramid --radius 8 --smoothing 4 \
+    --output jpeg --quality 92 --target ~/Pictures/stacked
+```
+
+| Option | Values |
 |---|---|
-| `--methode` | `gewichtet`, `tiefenkarte`, `pyramide` (Standard) |
-| `--radius`, `--glaettung` | 1–64 bzw. 0–20; ohne Angabe die Werkseinstellung der Methode (gewichtet 16/10, sonst 8/4) |
-| `--ausgabe`, `--qualitaet` | `tiff` (Standard), `png`, `jpeg`; JPEG-Qualität 1–100 |
-| `--belichtung` | Korrektur in Blenden, z. B. `0.5` |
-| `--ohne-ausrichten` | Aufnahmen nicht ausrichten |
-| `--teilen` | `zeit=SEKUNDEN` oder `anzahl=N`: einen Ordner in mehrere Reihen teilen |
-| `--ziel` | Zielordner; ohne Angabe der Arbeitsordner der Reihe (`<ordner>/.fokusstapel-studio/`) |
+| `--method` | `weighted`, `depthmap`, `pyramid` (default) |
+| `--radius`, `--smoothing` | 1–64 and 0–20; if omitted, the method's default (weighted 16/10, otherwise 8/4) |
+| `--output`, `--quality` | `tiff` (default), `png`, `jpeg`; JPEG quality 1–100 |
+| `--exposure` | correction in stops, e.g. `0.5` |
+| `--no-align` | do not align the shots |
+| `--split` | `time=SECONDS` or `count=N`: split one folder into several series |
+| `--target` | target folder; if omitted, the series' working folder (`<folder>/.fokusstapel-studio/`) |
 
-Englische Namen gehen ebenso (`stack`, `--method weighted|depthmap|pyramid`, `--smoothing`, `--output`, …). Je Reihe eine Zeile auf stderr; Exitcode 0: alles fertig, 1: mindestens eine Reihe gescheitert, 2: Aufruf falsch.
+The German names work as well (`stapeln`, `--methode gewichtet|tiefenkarte|pyramide`, `--glaettung`, `--ausgabe`, …). One line per series on stderr; exit code 0: all done, 1: at least one series failed, 2: wrong invocation.
 
-## Bauen und installieren
+## Build and install
 
-Voraussetzungen: Linux (Wayland oder X11), Rust ab 1.95, ein Vulkan-Treiber (Mesa genügt), zum Bauen die Entwicklerpakete von Wayland, xkbcommon und X11 (unter Debian/Ubuntu: `libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev pkg-config`). Arbeitsspeicher: etwa 3–4 GiB für eine Reihe mit 26 MP je Bild, 5–6 GiB bei 45 MP.
+Requirements: Linux (Wayland or X11), Rust 1.95 or later, a Vulkan driver (Mesa is enough), and for building the development packages of Wayland, xkbcommon and X11 (on Debian/Ubuntu: `libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev pkg-config`). Memory: about 3–4 GiB for a series with 26 MP per image, 5–6 GiB at 45 MP.
 
 ```sh
-cargo run --release -p studio-app -- /pfad/zur/fokusreihe
+cargo run --release -p studio-app -- /path/to/focus-series
 ```
 
-Installation mit Startmenü-Eintrag: [Bedienung → Installieren](docs/bedienung.md#installieren).
+Installing with a menu entry: [Usage → Install](docs/usage.md#install).
 
-## Mehr
+## More
 
-- [Bedienung und Tastenkürzel](docs/bedienung.md)
-- [Messungen](docs/messungen.md)
-- [Architektur](docs/architektur.md)
-- [Mitarbeit](CONTRIBUTING.md) · [Sicherheit](SECURITY.md) · [Änderungen](CHANGELOG.md) · [Danksagung und Lizenzen](CREDITS.md)
+- [Usage and keyboard shortcuts](docs/usage.md)
+- [Measurements](docs/measurements.md)
+- [Architecture](docs/architecture.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md) · [Credits and licences](CREDITS.md)
 
-## Anpassung
+## Customisation
 
-Gebaut für den eigenen Bedarf. Wünsche gern als [Issue](https://github.com/andremadstop/fokusstapel-studio/issues/new/choose); eine Anpassung oder Weiterentwicklung für eigene Anwendungen ist auf Anfrage möglich: kontakt@souverain-systems.de.
+Built for my own needs. Requests are welcome as an [issue](https://github.com/andremadstop/fokusstapel-studio/issues/new/choose); customisation or further development for your own use case is possible on request: kontakt@souverain-systems.de.
 
-## Lizenz
+## Licence
 
-[EUPL-1.2](LICENSE), Rechteinhaber Andre Stiebitz. Der RAW-Dekoder rawler steht unter LGPL-2.1 und wird unverändert als Bibliothek eingebunden; Einzelheiten in [CREDITS.md](CREDITS.md).
+[EUPL-1.2](LICENSE), rights holder Andre Stiebitz. The RAW decoder rawler is licensed under LGPL-2.1 and is linked unmodified as a library; details in [CREDITS.md](CREDITS.md).

@@ -1,0 +1,30 @@
+name: Bug
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: was
+    attributes:
+      label: What happened?
+      description: Expected and actual behaviour, with the message text.
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Steps to reproduce
+      description: Method, radius, smoothing, file format, number and size of shots.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `fokusstapel-studio --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Distribution, Wayland/X11, graphics driver

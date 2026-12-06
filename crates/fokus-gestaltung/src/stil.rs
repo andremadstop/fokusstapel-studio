@@ -1,4 +1,4 @@
-//! Designsystem: die eine Quelle aller Gestaltungswerte (Regeln DS-01…07, erklärt in `docs/stil.md`).
+//! Designsystem: die eine Quelle aller Gestaltungswerte (Regeln DS-01…07, erklärt in `docs/style.md`).
 //!
 //! Drei Ebenen nach dem Design-Tokens-Format: [`roh`] hält die Rohfarben nach Farbton, ein
 //! [`Farbsatz`] ordnet ihnen Rollen zu (DS-02), und die Konstanten unten sind die Rollen des

@@ -1,7 +1,5 @@
 # Measurements
 
-[Deutsch](messungen.md) · **English**
-
 Metrics of the three methods on real focus series, each with its default setting (weighted 16/10, depth map 8/4, pyramid 8/4). The series themselves are not in the repository; how to repeat the same measurements on your own series is described [below](#measuring-yourself).
 
 ## Series
