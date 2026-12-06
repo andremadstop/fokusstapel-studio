@@ -100,6 +100,63 @@ pub fn bildleser(
     Ok(leser)
 }
 
+/// 16-Bit-RGB-TIFF in Streifen (wie [`crate::ausgabe::schreiben`] es schreibt), die
+/// Streifen parallel entpackt mit demselben `tiff`-Decoder wie [`bildleser`], die Werte
+/// sind also gleich. Die Datei wird einmal gelesen; alle Threads dekodieren aus denselben
+/// Bytes (wird sie währenddessen ersetzt, mischen sich so keine zwei Fassungen).
+/// `None`, wenn die Datei nicht so aufgebaut ist, über [`bild_grenzen`] liegt oder ein
+/// Streifen nicht lesbar ist; dann den allgemeinen Weg über [`bildleser`] nehmen (der
+/// meldet auch den Fehler).
+#[must_use]
+pub fn tiff16_lesen(path: &Path) -> Option<image::ImageBuffer<image::Rgb<u16>, Vec<u16>>> {
+    use rayon::prelude::*;
+    use tiff::decoder::{ChunkType, Decoder, DecodingResult};
+    let ist_tiff = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("tif") || e.eq_ignore_ascii_case("tiff"));
+    if !ist_tiff {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let oeffnen = || Decoder::new(std::io::Cursor::new(&bytes[..])).ok();
+    let mut d = oeffnen()?;
+    if d.colortype().ok()? != tiff::ColorType::RGB(16) || d.get_chunk_type() != ChunkType::Strip {
+        return None;
+    }
+    let (b, h) = d.dimensions().ok()?;
+    let (breite, hoehe) = (b as usize, h as usize);
+    let grenzen = bild_grenzen();
+    if grenzen.max_image_width.is_some_and(|g| b > g)
+        || grenzen.max_image_height.is_some_and(|g| h > g)
+        || grenzen
+            .max_alloc
+            .is_some_and(|g| (breite * hoehe * 6) as u64 > g)
+    {
+        return None;
+    }
+    let zeilen_je_streifen = d.chunk_dimensions().1 as usize;
+    if zeilen_je_streifen == 0
+        || d.strip_count().ok()? as usize != hoehe.div_ceil(zeilen_je_streifen)
+    {
+        return None;
+    }
+    let zeile = breite * 3;
+    let mut daten = vec![0_u16; zeile * hoehe];
+    daten
+        .par_chunks_mut((zeile * zeilen_je_streifen).max(1))
+        .enumerate()
+        .try_for_each_init(oeffnen, |d, (k, ziel)| {
+            match d.as_mut()?.read_chunk(u32::try_from(k).ok()?).ok()? {
+                DecodingResult::U16(v) if v.len() == ziel.len() => {
+                    ziel.copy_from_slice(&v);
+                    Some(())
+                }
+                _ => None,
+            }
+        })?;
+    image::ImageBuffer::from_raw(b, h, daten)
+}
+
 /// Gültige EXIF-Orientierung (1 bis 8); fehlt sie oder ist sie ungültig, 1 (aufrecht).
 #[must_use]
 pub fn orientierung_gueltig(wert: Option<u16>) -> u8 {
@@ -337,6 +394,42 @@ mod tests {
             assert_eq!([g.breite, g.hoehe], [6, 4], "Lage {lage}");
             assert_eq!(g.rgb, erwartet.rgb, "Lage {lage}");
         }
+    }
+
+    /// Paralleles Lesen des Engine-TIFFs liefert dieselben Werte wie `bildleser`, auch mit
+    /// angebrochenem letztem Streifen (101 Zeilen, 32 je Streifen). Gegenproben: 8-Bit-TIFF
+    /// und PNG gehen nicht über diesen Weg.
+    #[test]
+    fn tiff16_parallel_gleich_bildleser() {
+        let dir = ordner("tiff16");
+        let (w, h) = (37_usize, 101_usize);
+        let b = Bild {
+            breite: w,
+            hoehe: h,
+            rgb: (0..w * h)
+                .map(|i| [(i % 97) as f32 / 97.0, (i % 13) as f32 / 13.0, 0.25])
+                .collect(),
+        };
+        let p = dir.join("e.tiff");
+        let _ = std::fs::remove_file(&p);
+        crate::ausgabe::schreiben(&p, &b, &crate::Exif::default(), &crate::Ausgabe::default())
+            .unwrap();
+        let parallel = tiff16_lesen(&p).expect("Engine-TIFF parallel lesbar");
+        let allgemein = bildleser(&p).unwrap().decode().unwrap().into_rgb16();
+        assert_eq!(parallel.dimensions(), allgemein.dimensions());
+        assert_eq!(parallel.as_raw(), allgemein.as_raw());
+
+        let acht = dir.join("acht.tiff");
+        RgbImage::from_pixel(5, 4, image::Rgb([1, 2, 3]))
+            .save(&acht)
+            .unwrap();
+        assert!(tiff16_lesen(&acht).is_none());
+        let png = dir.join("p.png");
+        image::ImageBuffer::<image::Rgb<u16>, _>::from_pixel(5, 4, image::Rgb([1, 2, 3]))
+            .save(&png)
+            .unwrap();
+        assert!(tiff16_lesen(&png).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Die parallele Umordnung entspricht `image::apply_orientation` für alle acht Lagen

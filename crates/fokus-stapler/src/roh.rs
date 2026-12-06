@@ -71,6 +71,20 @@ pub fn orientierung(path: &Path) -> Result<u8, StaplerFehler> {
     })
 }
 
+/// Die übernommenen EXIF-Felder einer RAW-Datei, nur aus den Metadaten: dieselben Werte
+/// wie [`befund`]`(…).exif`, ohne die Sensordaten zu dekodieren.
+///
+/// # Errors
+/// Datei nicht lesbar oder kein unterstütztes RAW.
+pub fn exif(path: &Path) -> Result<crate::Exif, StaplerFehler> {
+    geschuetzt(|| {
+        let source = RawSource::new(path)?;
+        let decoder = rawler::get_decoder(&source)?;
+        let md = decoder.raw_metadata(&source, &RawDecodeParams::default())?;
+        Ok(metadaten::lesen(&md, decoder.as_ref()))
+    })
+}
+
 pub fn befund(path: &Path) -> Result<RohBefund, StaplerFehler> {
     geschuetzt(|| {
         let source = RawSource::new(path)?;

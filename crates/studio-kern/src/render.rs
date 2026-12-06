@@ -449,10 +449,14 @@ pub(crate) fn vorschau_schreiben(bild: &Path, ziel: &Path) -> Result<(), KernFeh
     // überschreitet die Standardgrenze des `image`-Crates.
     let nicht_lesbar =
         |e: &dyn std::fmt::Display| KernFehler::Eingabe(format!("Ergebnisbild nicht lesbar: {e}"));
-    let gross = fokus_stapler::reihe::bildleser(bild)
-        .map_err(|e| nicht_lesbar(&e))?
-        .decode()
-        .map_err(|e| nicht_lesbar(&e))?;
+    // Das TIFF der Engine: Streifen parallel entpackt, dieselben Werte; sonst allgemein.
+    let gross = match fokus_stapler::reihe::tiff16_lesen(bild) {
+        Some(b) => image::DynamicImage::ImageRgb16(b),
+        None => fokus_stapler::reihe::bildleser(bild)
+            .map_err(|e| nicht_lesbar(&e))?
+            .decode()
+            .map_err(|e| nicht_lesbar(&e))?,
+    };
     let klein = if gross.width().max(gross.height()) > VORSCHAU_KANTE {
         gross.thumbnail(VORSCHAU_KANTE, VORSCHAU_KANTE)
     } else {

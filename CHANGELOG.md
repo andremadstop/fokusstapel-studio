@@ -12,6 +12,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
   - Das Einlesen dauert 15 → 11 s, bitgleich. Die Prüfsumme des Entwicklungscaches wird blockweise parallel aus dem Speicher berechnet, statt die geschriebene Datei noch einmal zu lesen und auf einem Kern zu hashen. Vorschau und EXIF-Drehung laufen parallel je Aufnahme. Beim Fortsetzen eines abgebrochenen Laufs wird jede Cache-Datei nur noch einmal gelesen.
   - Der Entwicklungscache hat dadurch Schlüsselversion 3. Ein Arbeitsordner eines älteren Stands wird nicht weiterverwendet (Meldung „neuen Zielordner wählen“).
   - Das Ausrichten in voller Auflösung rechnet die Filtergewichte in einen festen Puffer und ohne Wandlung des Stützstellen-Index in eine Gleitkommazahl; ohne libm-Aufruf für die Grenzen des Stützbereichs. Etwa 12 % schneller, bitgleich.
+  - Nach dem Stapeln dauern Vorschau und Export 2,3 → 1,2 s, bitgleich: Das Ergebnis-TIFF wird streifenweise parallel gelesen, und die EXIF-Daten der ersten RAW-Aufnahme kommen nur noch aus den Metadaten, ohne die Sensordaten zu dekodieren.
 - Der Fortschritt der Stufe „Ausrichten“ erreicht jetzt 100 % (zählte bisher bis n−1 von n).
 - Miniaturen werden erst mit dem nächsten Bild als Textur angelegt, nicht schon bei verborgenem Fenster. Ein spät eintreffendes Ergebnis für eine inzwischen neu geschriebene Datei ersetzt die Miniatur nicht mehr.
 

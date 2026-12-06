@@ -230,6 +230,10 @@ fn ergebnisbild_laden(e: &Ergebnis) -> Result<Bild16, KernFehler> {
             pfad.display()
         ))
     };
+    // Das TIFF der Engine: Streifen parallel entpackt, dieselben Werte.
+    if let Some(b) = fokus_stapler::reihe::tiff16_lesen(&pfad) {
+        return Ok(b);
+    }
     // Einheitliche Grenzen der Engine (`reihe::bild_grenzen`, 400 MP): Große Stapel
     // überschreiten die Standardgrenze von 512 MiB, ganz ohne Grenze liest es aber nicht.
     let bild = fokus_stapler::reihe::bildleser(&pfad)
@@ -273,9 +277,12 @@ fn exif_aus_datei(pfad: &Path) -> Result<Exif, KernFehler> {
         }
         "tif" | "tiff" => tiff_exif_lesen(&mut io::BufReader::new(File::open(pfad)?)),
         _ if crate::sitzung::ENDUNGEN.contains(&ext.as_str()) => {
-            // RAW: derselbe Leser wie in der Engine; bei Fehlern TIFF-artige RAWs selbst lesen.
-            match fokus_stapler::befund(pfad) {
-                Ok(b) => Ok(b.exif),
+            // RAW: derselbe Leser wie in der Engine, nur die Metadaten (die Sensordaten zu
+            // dekodieren kostete je Export rund 0,5 s); bei Fehlern TIFF-artige RAWs selbst lesen.
+            // RAWs, die `befund` abwiese (kein Bayer-Muster, zu groß), weist schon das Stapeln
+            // mit derselben Prüfung ab; als erste Quelle eines Ergebnisses kommen sie nicht vor.
+            match fokus_stapler::exif(pfad) {
+                Ok(x) => Ok(x),
                 Err(_) => tiff_exif_lesen(&mut io::BufReader::new(File::open(pfad)?)),
             }
         }

@@ -36,7 +36,7 @@ use std::{fmt, io};
 pub use ausgabe::{schreiben, Ausgabe, Tonwert};
 pub use befund::RohBefund;
 pub use metadaten::Exif;
-pub use roh::{befund, clipping_im_motiv, entwickeln};
+pub use roh::{befund, clipping_im_motiv, entwickeln, exif};
 
 #[derive(Debug, Clone)]
 pub struct Bild {
