@@ -45,6 +45,8 @@ pub struct Texturen {
     /// Neuestes zuletzt.
     gross: Vec<(PathBuf, Laden<Grosstextur>)>,
     ausstehend: VecDeque<(PathBuf, Vec2, ColorImage)>,
+    /// Fertig geladene Miniaturen, die mit dem nächsten Bild hochgehen.
+    miniaturen_ausstehend: Vec<(PathBuf, ColorImage)>,
     zaehler: u64,
 }
 
@@ -65,25 +67,18 @@ impl Texturen {
         })
     }
 
-    /// Fertige Miniatur aus einem Ereignis übernehmen.
-    pub fn miniatur_einlegen(
-        &mut self,
-        ctx: &egui::Context,
-        pfad: PathBuf,
-        ergebnis: Result<ColorImage, String>,
-    ) {
-        let zustand = match ergebnis {
-            Ok(b) => {
-                self.zaehler += 1;
-                Laden::Fertig(ctx.load_texture(
-                    format!("miniatur-{}", self.zaehler),
-                    b,
-                    TextureOptions::LINEAR,
-                ))
+    /// Fertige Miniatur aus einem Ereignis übernehmen. Die Textur entsteht erst in
+    /// [`Texturen::hochladen`], also mit dem nächsten Bild: Ereignisse kommen auch in
+    /// `logic` ohne Bild an, und egui höbe die Uploads bis zum Aufwachen auf.
+    pub fn miniatur_einlegen(&mut self, pfad: PathBuf, ergebnis: Result<ColorImage, String>) {
+        match ergebnis {
+            Ok(b) => self.miniaturen_ausstehend.push((pfad, b)),
+            Err(e) => {
+                // Ein früher eingetroffenes, noch wartendes Ok ist älter: der Fehler gilt.
+                self.miniaturen_ausstehend.retain(|(p, _)| *p != pfad);
+                self.miniaturen.insert(pfad, Laden::Fehler(e));
             }
-            Err(e) => Laden::Fehler(e),
-        };
-        self.miniaturen.insert(pfad, zustand);
+        }
     }
 
     /// Großbild zu `pfad`; fordert es beim ersten Aufruf an und verdrängt das älteste.
@@ -148,6 +143,17 @@ impl Texturen {
         reason = "Kachelmaße sind auf KACHEL_MAX begrenzt und nur Anzeigegeometrie"
     )]
     pub fn hochladen(&mut self, ctx: &egui::Context) -> bool {
+        // Miniaturen sind klein: alle auf einmal, ohne Drossel wie bei den Kacheln. Das
+        // war vorher genauso (egui hob die in `logic` angelegten bis zum Bild auf).
+        for (pfad, b) in std::mem::take(&mut self.miniaturen_ausstehend) {
+            self.zaehler += 1;
+            let textur = ctx.load_texture(
+                format!("miniatur-{}", self.zaehler),
+                b,
+                TextureOptions::LINEAR,
+            );
+            self.miniaturen.insert(pfad, Laden::Fertig(textur));
+        }
         for _ in 0..UPLOADS_JE_BILD {
             let Some((pfad, ursprung, bild)) = self.ausstehend.pop_front() else {
                 break;
@@ -183,15 +189,16 @@ impl Texturen {
         !self.ausstehend.is_empty()
     }
 
-    /// Kacheln warten noch auf das Hochladen.
+    /// Kacheln oder Miniaturen warten noch auf das Hochladen.
     #[must_use]
     pub fn wartet(&self) -> bool {
-        !self.ausstehend.is_empty()
+        !self.ausstehend.is_empty() || !self.miniaturen_ausstehend.is_empty()
     }
 
     /// Vergisst Miniatur und Großbild zu einem Pfad (Datei wurde neu geschrieben).
     pub fn vergessen(&mut self, pfad: &Path) {
         self.miniaturen.remove(pfad);
+        self.miniaturen_ausstehend.retain(|(p, _)| p != pfad);
         self.gross.retain(|(p, _)| p != pfad);
         self.ausstehend.retain(|(p, _, _)| p != pfad);
     }
@@ -204,7 +211,52 @@ impl Texturen {
             }
         }
         self.miniaturen.clear();
+        self.miniaturen_ausstehend.clear();
         self.gross.clear();
         self.ausstehend.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eine eintreffende Miniatur legt ohne Bild keine Textur an (Ereignisse kommen auch
+    /// in `logic`); erst `hochladen` im Zeichenpfad tut es. Gegenprobe: danach ist sie da.
+    #[test]
+    fn miniatur_geht_erst_mit_dem_bild_hoch() {
+        let ctx = egui::Context::default();
+        let anzahl = || ctx.tex_manager().read().num_allocated();
+        let mut t = Texturen::default();
+        let vorher = anzahl();
+        let pfad = PathBuf::from("/a.png");
+        t.miniatur_einlegen(
+            pfad.clone(),
+            Ok(ColorImage::filled([4, 3], egui::Color32::RED)),
+        );
+        assert_eq!(anzahl(), vorher, "Textur ohne Bild angelegt");
+        assert!(matches!(t.miniaturen.get(&pfad), None | Some(Laden::Laedt)));
+        t.hochladen(&ctx);
+        assert_eq!(anzahl(), vorher + 1);
+        assert!(matches!(t.miniaturen.get(&pfad), Some(Laden::Fertig(_))));
+    }
+
+    /// Ein neuerer Fehler gewinnt gegen ein älteres, noch wartendes Ok derselben Datei;
+    /// Gegenprobe: ein späteres Ok ersetzt den Fehler.
+    #[test]
+    fn neuerer_fehler_schlaegt_wartendes_ok() {
+        let ctx = egui::Context::default();
+        let mut t = Texturen::default();
+        let pfad = PathBuf::from("/a.png");
+        let bild = || Ok(ColorImage::filled([4, 3], egui::Color32::RED));
+        t.miniatur_einlegen(pfad.clone(), bild());
+        assert!(t.wartet(), "wartende Miniatur zählt als offen");
+        t.miniatur_einlegen(pfad.clone(), Err("kaputt".into()));
+        t.hochladen(&ctx);
+        assert!(matches!(t.miniaturen.get(&pfad), Some(Laden::Fehler(_))));
+        assert!(!t.wartet());
+        t.miniatur_einlegen(pfad.clone(), bild());
+        t.hochladen(&ctx);
+        assert!(matches!(t.miniaturen.get(&pfad), Some(Laden::Fertig(_))));
     }
 }

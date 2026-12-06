@@ -508,9 +508,9 @@ impl App {
         self.zeit = ctx.input(|i| i.time);
         self.zeit_bezug = (self.zeit, std::time::Instant::now());
         self.bild_protokollieren(&ctx);
-        self.empfangen(&ctx);
-        // Kacheln nur hier, nie in `nebenher`: egui hebt Uploads ohne Bild bis zum nächsten
-        // auf, und das Fenster schöbe sie beim Aufwachen alle auf einmal hoch.
+        self.empfangen();
+        // Kacheln und Miniaturen nur hier, nie in `nebenher`: egui hebt Uploads ohne Bild
+        // bis zum nächsten auf, und das Fenster schöbe sie beim Aufwachen alle auf einmal hoch.
         if self.texturen.hochladen(&ctx) {
             ctx.request_repaint();
         }
@@ -596,7 +596,7 @@ impl App {
         // Ohne Bild steht `input.time` still; die Entprellung braucht laufende Zeit.
         self.zeit = self.zeit.max(bildzeit + uhr.elapsed().as_secs_f64());
         self.luecke_protokollieren(ctx);
-        self.empfangen(ctx);
+        self.empfangen();
         self.lauf_pruefen();
         crate::stapel::nachfuehren(self, ctx);
         crate::retusche::nachlauf(self, ctx, false);
@@ -660,11 +660,11 @@ impl App {
         });
     }
 
-    fn empfangen(&mut self, ctx: &egui::Context) {
+    fn empfangen(&mut self) {
         while let Some(e) = self.arbeiter.abholen() {
             match e {
                 Ereignis::Miniatur { pfad, ergebnis } => {
-                    self.texturen.miniatur_einlegen(ctx, pfad, ergebnis);
+                    self.texturen.miniatur_einlegen(pfad, ergebnis);
                 }
                 Ereignis::Grossbild { pfad, ergebnis } => {
                     self.texturen.grossbild_einlegen(&pfad, ergebnis);
