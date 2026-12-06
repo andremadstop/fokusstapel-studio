@@ -139,6 +139,33 @@ fn strich(h: &mut Harness<'_, App>, versatz: egui::Vec2) {
     h.run_steps(1);
 }
 
+/// Bis der letzte Strich gerechnet ist und seine Anzeigekacheln oben sind. Sonst reiht
+/// ein Rückgängig sich nur ein, statt im Hintergrund zu rechnen (auf langsamen Rechnern
+/// sah der Test dann keinen rechnenden Schritt).
+fn strich_fertig(h: &mut Harness<'_, App>) {
+    warten_bis(h, "Strich gerechnet und hochgeladen", |a| {
+        !a.retusche.rechnet() && sperre(a).is_none()
+    });
+}
+
+/// Startet ein Rückgängig, das beim Zurückkehren noch im Hintergrund rechnet, und gibt
+/// die Strichzahl danach zurück. Bei 80 × 60 Pixeln kann der Schritt schon fertig sein,
+/// bevor die App nachsieht; dann ist der Versuch ohne Aussage, und nach einem weiteren
+/// Strich folgt ein neuer.
+fn rueckgaengig_im_hintergrund(h: &mut Harness<'_, App>) -> usize {
+    for versuch in 0..20u8 {
+        strich_fertig(h);
+        let vorher = striche(h.state());
+        studio_app::retusche::rueckgaengig(h.state_mut());
+        if h.state().retusche.rechnet() {
+            return vorher - 1;
+        }
+        strich_fertig(h);
+        strich(h, egui::vec2(-60.0 + 6.0 * f32::from(versuch), 0.0));
+    }
+    panic!("kein Rückgängig rechnete noch, als die App nachsah");
+}
+
 fn striche(a: &App) -> usize {
     a.retusche.retusche().map_or(0, |r| r.striche().len())
 }
@@ -324,13 +351,9 @@ fn schliessen_waehrend_rueckgaengig_verliert_nichts() {
     pinsel_bereit(&mut h);
     strich(&mut h, egui::vec2(-60.0, -40.0));
     strich(&mut h, egui::vec2(60.0, 40.0));
-    studio_app::retusche::rueckgaengig(h.state_mut());
-    assert!(
-        h.state().retusche.rechnet(),
-        "Schritt rechnet im Hintergrund"
-    );
+    let danach = rueckgaengig_im_hintergrund(&mut h);
     h.state_mut().schliessen();
-    geschlossen_pruefen(&h, nummer, 1);
+    geschlossen_pruefen(&h, nummer, danach);
 }
 
 /// Ergebniswechsel sichert im Hintergrund; sofort zurück lädt erst nach dem Schreiben
@@ -379,11 +402,7 @@ fn wechsel_waehrend_rueckgaengig_verliert_nichts() {
     assert_eq!(striche(h.state()), 2);
     // Rückgängig startet im Hintergrund, der Wechsel folgt sofort (wie ein Klick in die
     // Ausgabeliste im selben Bild).
-    studio_app::retusche::rueckgaengig(h.state_mut());
-    assert!(
-        h.state().retusche.rechnet(),
-        "Schritt rechnet im Hintergrund"
-    );
+    let danach = rueckgaengig_im_hintergrund(&mut h);
     h.state_mut().ausfuehren(Aktion::ErgebnisAktiv(zwei), &ctx);
     h.run_steps(1);
     warten_bis(&mut h, "zweites Ergebnis geladen", |a| {
@@ -391,7 +410,7 @@ fn wechsel_waehrend_rueckgaengig_verliert_nichts() {
     });
     assert_eq!(
         gespeicherte_striche(&ordner),
-        1,
+        danach,
         "Stand nach Rückgängig gesichert"
     );
     h.state_mut().ausfuehren(Aktion::ErgebnisAktiv(eins), &ctx);
@@ -399,7 +418,7 @@ fn wechsel_waehrend_rueckgaengig_verliert_nichts() {
     warten_bis(&mut h, "erstes wieder geladen", |a| {
         a.retusche.offen_nummer() == Some(eins) && sperre(a).is_none()
     });
-    assert_eq!(striche(h.state()), 1);
+    assert_eq!(striche(h.state()), danach);
 }
 
 /// Verwerfen im Hintergrund: Danach sind Dateien und Merkmal weg, und die neu geladene
