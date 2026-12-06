@@ -8,9 +8,9 @@ Requirements: Rust 1.95 or later (`rustup`), a Vulkan driver (Mesa is enough) an
 
 ```sh
 cargo install --locked --path crates/studio-app
-install -Dm644 paket/fokusstapel-studio.desktop ~/.local/share/applications/fokusstapel-studio.desktop
-install -Dm644 paket/fokusstapel-studio.svg ~/.local/share/icons/hicolor/scalable/apps/fokusstapel-studio.svg
-install -Dm644 paket/fokusstapel-studio.metainfo.xml ~/.local/share/metainfo/fokusstapel-studio.metainfo.xml
+install -Dm644 paket/io.github.andremadstop.FokusstapelStudio.desktop ~/.local/share/applications/io.github.andremadstop.FokusstapelStudio.desktop
+install -Dm644 paket/io.github.andremadstop.FokusstapelStudio.svg ~/.local/share/icons/hicolor/scalable/apps/io.github.andremadstop.FokusstapelStudio.svg
+install -Dm644 paket/io.github.andremadstop.FokusstapelStudio.metainfo.xml ~/.local/share/metainfo/io.github.andremadstop.FokusstapelStudio.metainfo.xml
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 ```
 

@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <!-- Die Komponenten-ID ist nicht in Reverse-DNS-Form; `appstreamcli validate` meldet
-       deshalb cid-desktopapp-is-not-rdns. Eine neue ID muss Desktop-Datei, Icon-Name und
-       app_id in crates/studio-app/src/main.rs mitändern. -->
-  <id>fokusstapel-studio</id>
+  <id>io.github.andremadstop.FokusstapelStudio</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>EUPL-1.2</project_license>
   <name>fokusstapel-studio</name>
@@ -39,6 +36,9 @@
       werden nie verändert, verschoben oder gelöscht.
     </p>
   </description>
+  <developer id="io.github.andremadstop">
+    <name>Andre Stiebitz</name>
+  </developer>
   <url type="homepage">https://github.com/andremadstop/fokusstapel-studio</url>
   <url type="bugtracker">https://github.com/andremadstop/fokusstapel-studio/issues</url>
   <url type="vcs-browser">https://github.com/andremadstop/fokusstapel-studio</url>
@@ -48,7 +48,7 @@
       <image>https://raw.githubusercontent.com/andremadstop/fokusstapel-studio/main/docs/bilder/fenster-en.jpg</image>
     </screenshot>
   </screenshots>
-  <launchable type="desktop-id">fokusstapel-studio.desktop</launchable>
+  <launchable type="desktop-id">io.github.andremadstop.FokusstapelStudio.desktop</launchable>
   <provides>
     <binary>fokusstapel-studio</binary>
   </provides>

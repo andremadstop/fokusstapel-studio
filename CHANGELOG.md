@@ -4,6 +4,10 @@ All notable changes to this project. Format based on [Keep a Changelog](https://
 
 ## Unreleased
 
+### Changed
+
+- The application ID is now `io.github.andremadstop.FokusstapelStudio` (reverse-DNS, as AppStream requires). Desktop file, icon, metainfo and the Wayland app ID use the new name, and the metainfo names the developer. If you installed the files from `paket/` before, delete the old `fokusstapel-studio.*` files and install the new ones.
+
 ## 0.1.0 – 2026-12-06
 
 First public release.
