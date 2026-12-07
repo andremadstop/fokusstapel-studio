@@ -73,6 +73,15 @@ Installing with a menu entry: [Usage → Install](docs/usage.md#install).
 
 Built for my own needs. Requests are welcome as an [issue](https://github.com/andremadstop/fokusstapel-studio/issues/new/choose); customisation or further development for your own use case is possible on request: kontakt@souverain-systems.de.
 
+## Credits
+
+fokusstapel-studio stands on the work of others. Thank you:
+
+- **Libraries:** [egui/eframe](https://github.com/emilk/egui) for the interface, [rawler](https://github.com/dnglab/dnglab) for reading RAW files, [image](https://github.com/image-rs/image) and [tiff](https://github.com/image-rs/image-tiff) for image files, [rayon](https://github.com/rayon-rs/rayon) for parallel work, and the [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) font by the Braille Institute. The full list with licences is in [CREDITS.md](CREDITS.md).
+- **Methods from research:** Laplacian pyramid (Burt & Adelson, 1983), pyramid fusion (Burt & Kolczynski, 1993), fusion weights after exposure fusion (Mertens, Kautz & Van Reeth, 2007), guided filter (He, Sun & Tang, 2010), ECC alignment (Evangelidis & Psarakis, 2008), the Q<sup>AB/F</sup> fusion metric (Xydeas & Petrović, 2000) and Lanczos resampling.
+- **Other free focus stackers** worth a look: [stackrr](https://github.com/bj4rnee/stackrr), [focus-stack](https://github.com/PetteriAimonen/focus-stack), [ShineStacker](https://github.com/lucalista/shinestacker) and [ChimpStackr](https://github.com/noah-peeters/ChimpStackr).
+- **Tools:** written with the help of Claude Code and OpenAI Codex.
+
 ## Licence
 
 [EUPL-1.2](LICENSE), rights holder Andre Stiebitz. The RAW decoder rawler is licensed under LGPL-2.1 and is linked unmodified as a library; details in [CREDITS.md](CREDITS.md).

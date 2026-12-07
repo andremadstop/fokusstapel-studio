@@ -73,6 +73,15 @@ Installation mit Startmenü-Eintrag: [Bedienung → Installieren](docs/usage.md#
 
 Gebaut für den eigenen Bedarf. Wünsche gern als [Issue](https://github.com/andremadstop/fokusstapel-studio/issues/new/choose); eine Anpassung oder Weiterentwicklung für eigene Anwendungen ist auf Anfrage möglich: kontakt@souverain-systems.de.
 
+## Danksagung
+
+fokusstapel-studio baut auf der Arbeit anderer auf. Danke an:
+
+- **Bibliotheken:** [egui/eframe](https://github.com/emilk/egui) für die Oberfläche, [rawler](https://github.com/dnglab/dnglab) zum Lesen der RAW-Dateien, [image](https://github.com/image-rs/image) und [tiff](https://github.com/image-rs/image-tiff) für Bilddateien, [rayon](https://github.com/rayon-rs/rayon) für paralleles Rechnen und die Schrift [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) des Braille Institute. Die vollständige Liste mit Lizenzen steht in [CREDITS.md](CREDITS.md).
+- **Verfahren aus der Forschung:** Laplace-Pyramide (Burt & Adelson, 1983), Pyramidenfusion (Burt & Kolczynski, 1993), Fusionsgewichte nach Exposure Fusion (Mertens, Kautz & Van Reeth, 2007), Guided Filter (He, Sun & Tang, 2010), ECC-Ausrichtung (Evangelidis & Psarakis, 2008), das Fusionsmaß Q<sup>AB/F</sup> (Xydeas & Petrović, 2000) und Lanczos-Interpolation.
+- **Andere freie Fokusstapel-Programme**, die einen Blick lohnen: [stackrr](https://github.com/bj4rnee/stackrr), [focus-stack](https://github.com/PetteriAimonen/focus-stack), [ShineStacker](https://github.com/lucalista/shinestacker) und [ChimpStackr](https://github.com/noah-peeters/ChimpStackr).
+- **Werkzeuge:** geschrieben mit Hilfe von Claude Code und OpenAI Codex.
+
 ## Lizenz
 
 [EUPL-1.2](LICENSE), Rechteinhaber Andre Stiebitz. Der RAW-Dekoder rawler steht unter LGPL-2.1 und wird unverändert als Bibliothek eingebunden; Einzelheiten in [CREDITS.md](CREDITS.md).
